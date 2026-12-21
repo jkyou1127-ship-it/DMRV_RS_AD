@@ -6,6 +6,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Releases 에 공개 (package.json 버전으로 태그 생성)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -28,12 +33,12 @@ jobs:
           v=$(node -p "require('./package.json').version")
           [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "package.json 버전(v$v)과 태그(${GITHUB_REF_NAME})가 다릅니다"; exit 1; }
       - name: 설치 파일 만들고 Releases 에 올리기
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
         run: npx electron-builder --win nsis --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: 설치 파일만 만들기 (수동 실행)
-        if: "!startsWith(github.ref, 'refs/tags/v')"
+        if: "!startsWith(github.ref, 'refs/tags/v') && !inputs.publish"
         run: npx electron-builder --win nsis --x64 --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
