@@ -9,113 +9,116 @@
 </head>
 <body>
   <div class="layout">
-    <nav class="sidebar">
+    <header class="topbar">
       <div class="logo">ADVICE<b>MAX</b></div>
-      <button class="nav on" data-tab="random">랜덤 선곡</button>
-      <button class="nav" data-tab="recommend">곡 추천</button>
-      <button class="nav" data-tab="advice">어드바이스</button>
-      <button class="nav" data-tab="search">기록 입력</button>
-      <button class="nav" data-tab="plays">내 기록</button>
-      <button class="nav" data-tab="settings">설정</button>
-      <div class="spacer"></div>
-      <button class="btn" id="btn-overlay">오버레이</button>
-      <div class="status small muted" id="status"></div>
-      <div class="legal">해당 앱은 DJMAX IP를 이용한 개인 앱이며 NEOWIZ 사와 무관합니다.<br />DJMAX IP의 출처 © NEOWIZ, DJMAX. All rights reserved.<br />본 앱에는 AI 생성 콘텐츠가 포함되어 있으며 개발에 AI가 관여했습니다.</div>
-    </nav>
+      <nav class="tabs">
+        <button class="nav on" data-tab="random">RANDOM<small>랜덤</small></button>
+        <button class="nav" data-tab="recommend">PICK UP<small>추천</small></button>
+        <button class="nav" data-tab="advice">ADVICE<small>분석</small></button>
+        <button class="nav" data-tab="search">INPUT<small>기록 입력</small></button>
+        <button class="nav" data-tab="plays">RECORD<small>내 기록</small></button>
+        <button class="nav" data-tab="settings">OPTION<small>설정</small></button>
+      </nav>
+      <div class="top-right">
+        <div class="status" id="status"></div>
+        <button class="btn small" id="btn-overlay">오버레이</button>
+      </div>
+    </header>
 
     <main>
       <!-- 랜덤 선곡 -->
-      <section id="tab-random" class="tab on">
-        <header class="row space">
-          <h1>랜덤 선곡</h1>
-          <div class="muted" id="cand-count"></div>
-        </header>
-        <div class="card filters">
-          <div class="frow"><span class="flabel">버튼</span><div class="toggle-group" id="f-buttons"></div></div>
-          <div class="frow"><span class="flabel">난이도</span><div class="toggle-group diff" id="f-diffs"></div></div>
-          <div class="frow"><span class="flabel">레벨</span>
-            <input type="number" id="f-lmin" min="1" max="15" class="num" /> ~
-            <input type="number" id="f-lmax" min="1" max="15" class="num" />
-            <div class="row gap quick" id="f-lquick"></div>
+      <section id="tab-random" class="tab on split">
+        <div class="side">
+          <div class="filters">
+            <div class="frow"><span class="flabel">BUTTON</span><div class="toggle-group" id="f-buttons"></div></div>
+            <div class="frow"><span class="flabel">DIFFICULTY</span><div class="toggle-group diff" id="f-diffs"></div></div>
+            <div class="frow"><span class="flabel">LEVEL</span>
+              <div class="row gap"><input type="number" id="f-lmin" min="1" max="15" class="num" /><span class="muted">-</span><input type="number" id="f-lmax" min="1" max="15" class="num" /></div>
+              <div class="row gap quick" id="f-lquick"></div>
+            </div>
+            <div class="frow"><span class="flabel">RECORD</span>
+              <select id="f-play">
+                <option value="all">전체</option>
+                <option value="unplayed">안 친 곡</option>
+                <option value="played">친 곡</option>
+                <option value="notMaxCombo">맥콤 못 한 곡</option>
+                <option value="notPerfect">퍼펙트 못 한 곡</option>
+              </select>
+              <div class="row gap"><input type="number" id="f-below" min="0" max="100" step="0.1" placeholder="점수" class="num" /><span class="muted small">% 미만만</span></div>
+            </div>
+            <div class="frow"><span class="flabel">MODE</span>
+              <select id="f-weight">
+                <option value="uniform">완전 랜덤</option>
+                <option value="lowScore">점수 낮은 곡 자주</option>
+                <option value="unplayedFirst">안 친 곡 자주</option>
+              </select>
+              <div class="row gap">
+                <input type="number" id="f-count" min="1" max="50" class="num" /><span class="muted small">곡</span>
+                <input type="number" id="f-recent" min="0" max="200" class="num" /><span class="muted small">곡 전까지 제외</span>
+              </div>
+              <label class="check"><input type="checkbox" id="f-onesong" /> 같은 곡은 한 패턴만</label>
+            </div>
+            <div class="frow"><span class="flabel">SEARCH</span><input type="text" id="f-query" placeholder="곡명, 작곡가" /></div>
           </div>
-          <div class="frow"><span class="flabel">기록</span>
-            <select id="f-play">
-              <option value="all">전체</option>
-              <option value="unplayed">미플레이만</option>
-              <option value="played">플레이한 곡만</option>
-              <option value="notMaxCombo">맥스 콤보 아닌 곡</option>
-              <option value="notPerfect">퍼펙트 아닌 곡</option>
-            </select>
-            <span class="muted small">점수</span>
-            <input type="number" id="f-below" min="0" max="100" step="0.1" placeholder="미만" class="num" />
-          </div>
-          <div class="frow"><span class="flabel">방식</span>
-            <select id="f-weight">
-              <option value="uniform">랜덤</option>
-              <option value="lowScore">낮은 점수 우선</option>
-              <option value="unplayedFirst">미플레이 우선</option>
-            </select>
-            <span class="muted small">곡 수</span><input type="number" id="f-count" min="1" max="50" class="num" />
-            <span class="muted small">최근 제외</span><input type="number" id="f-recent" min="0" max="200" class="num" />
-            <label class="check"><input type="checkbox" id="f-onesong" /> 곡당 1패턴</label>
-          </div>
-          <div class="frow"><span class="flabel">검색</span><input type="text" id="f-query" placeholder="곡명 / 작곡가 (선택)" /></div>
+          <button class="btn primary big" id="btn-random">START</button>
+          <div class="muted small center-text"><div id="cand-count"></div><div id="hk-random"></div></div>
         </div>
-        <div class="row gap center">
-          <button class="btn primary big" id="btn-random">뽑기</button>
-          <span class="muted small" id="hk-random"></span>
+        <div class="main-col">
+          <div id="random-result"></div>
+          <div class="sect">HISTORY</div>
+          <div class="list" id="history"></div>
         </div>
-        <div class="grid" id="random-result"></div>
-        <h3 class="muted">최근 뽑은 곡</h3>
-        <div class="grid small-cards" id="history"></div>
       </section>
 
       <!-- 추천 -->
       <section id="tab-recommend" class="tab">
-        <header class="row space">
-          <h1>곡 추천</h1>
-          <div class="row gap"><div class="toggle-group" id="r-buttons"></div><button class="btn" id="btn-reco">새로 추천</button></div>
-        </header>
-        <p class="muted">내 기록 기준으로 지금 쳐 볼 만한 패턴입니다.</p>
+        <div class="tab-head">
+          <div class="toggle-group" id="r-buttons"></div>
+          <button class="btn small" id="btn-reco">다시</button>
+        </div>
         <div id="reco"></div>
       </section>
 
       <!-- 어드바이스 -->
       <section id="tab-advice" class="tab">
-        <header class="row space">
-          <h1>어드바이스</h1>
-          <div class="row gap"><div class="toggle-group" id="a-buttons"></div><button class="btn" id="btn-advice">다시 분석</button></div>
-        </header>
-        <div class="stats" id="advice-summary"></div>
-        <div id="advice-tips" class="col"></div>
-        <h2>레벨별 기록</h2>
+        <div class="tab-head">
+          <div class="toggle-group" id="a-buttons"></div>
+          <button class="btn small" id="btn-advice">다시</button>
+        </div>
+        <div class="summary" id="advice-summary"></div>
+        <div class="sect">SKILL <span class="muted small">안정권 / 도전 상한. 누르면 그 범위로 뽑습니다</span></div>
+        <div id="advice-skill" class="skillgrid"></div>
+        <div class="sect">ADVICE</div>
+        <div id="advice-tips" class="tips"></div>
+        <div class="sect">LEVEL</div>
         <div id="advice-levels" class="levels"></div>
       </section>
 
-      <!-- 검색 -->
+      <!-- 기록 입력 -->
       <section id="tab-search" class="tab">
-        <header><h1>기록 입력</h1></header>
-        <p class="muted">곡을 찾아 점수를 넣으면 저장됩니다. V-Archive에 체크하면 같이 올라갑니다.</p>
-        <input type="text" id="s-query" placeholder="곡명, 작곡가" class="wide" />
-        <div class="grid" id="search-result"></div>
+        <input type="text" id="s-query" placeholder="곡명이나 작곡가로 찾기" class="wide" />
+        <div class="list" id="search-result"></div>
       </section>
 
       <!-- 자체 기록 -->
       <section id="tab-plays" class="tab">
-        <header class="row space">
-          <h1>내 기록</h1>
-          <div class="row gap"><button class="btn" id="btn-export">내보내기</button><button class="btn" id="btn-import">가져오기</button></div>
-        </header>
-        <p class="muted">ADVICEMAX에 저장된 플레이 기록입니다. V-Archive 기록과 겹치면 높은 점수를 씁니다.</p>
-        <div class="stats" id="plays-summary"></div>
-        <div class="card"><table class="lvtable plays" id="plays-table"></table></div>
+        <div class="tab-head">
+          <div class="summary" id="plays-summary"></div>
+          <div class="row gap"><button class="btn small" id="btn-export">내보내기</button><button class="btn small" id="btn-import">가져오기</button></div>
+        </div>
+        <div class="sect row space"><span>V-ARCHIVE로 보내기</span><span class="acts">
+          <span class="muted small" id="up-info"></span>
+          <button class="btn small" id="btn-up-sel">선택한 것 보내기</button>
+          <button class="btn small primary" id="btn-up-all">전부 보내기</button></span></div>
+        <div class="list" id="up-list"></div>
+        <div class="sect">PLAY LOG</div>
+        <table class="lvtable plays" id="plays-table"></table>
       </section>
 
       <!-- 설정 -->
       <section id="tab-settings" class="tab">
-        <header><h1>설정</h1></header>
-        <div class="card col">
-          <h2>V-Archive <span class="muted small">선택 사항</span></h2>
+        <div class="opt">
+          <h2>V-ARCHIVE</h2>
           <div class="row gap">
             <input type="text" id="set-nick" placeholder="V-Archive 닉네임" />
             <button class="btn primary" id="btn-sync-records">기록 불러오기</button>
@@ -124,8 +127,8 @@
           </div>
           <div class="muted small" id="sync-info"></div>
           <details>
-            <summary>기록 올리기 계정</summary>
-            <p class="muted small">V-Archive 계정의 userNo와 토큰을 넣으면 기록을 바로 올릴 수 있습니다. 토큰은 이 PC에만 암호화해서 저장합니다.</p>
+            <summary>기록 올리기</summary>
+            <p class="muted small">토큰은 이 PC에만 저장됩니다.</p>
             <div class="row gap">
               <input type="text" id="set-userno" placeholder="userNo" />
               <input type="password" id="set-token" placeholder="계정 토큰" />
@@ -133,63 +136,58 @@
               <button class="btn" id="btn-clear-token">토큰 삭제</button>
             </div>
             <div class="muted small" id="token-info"></div>
-            <label class="check"><input type="checkbox" id="set-upload" /> 점수 저장할 때 V-Archive 등록을 기본으로 켜기</label>
+            <label class="check"><input type="checkbox" id="set-upload" /> 저장할 때 V-Archive에도 올리기 (기본값)</label>
           </details>
         </div>
 
-        <div class="card col">
-          <h2>보유 DLC</h2>
+        <div class="opt">
+          <h2>DLC</h2>
           <label class="check"><input type="checkbox" id="dlc-all" /> 전부 있음</label>
           <div id="dlc-list" class="dlc-list"></div>
         </div>
 
-        <div class="card col">
-          <h2>테마</h2>
+        <div class="opt">
+          <h2>THEME</h2>
           <div class="row gap">
             <select id="set-theme"></select>
-            <button class="btn" id="btn-theme-import">테마 파일 불러오기</button>
-            <button class="btn" id="btn-theme-export">현재 테마 내보내기</button>
+            <button class="btn" id="btn-theme-import">불러오기</button>
+            <button class="btn" id="btn-theme-export">내보내기</button>
             <input type="file" id="theme-file" accept=".json,application/json" hidden />
           </div>
-          <p class="muted small">테마 파일은 색 값만 담은 JSON 입니다. 내보낸 파일을 고쳐서 다시 불러오거나 다른 사람과 나눌 수 있습니다. 앱과 오버레이에 같이 적용됩니다.</p>
+          
         </div>
 
-        <div class="card col">
-          <h2>오버레이</h2>
+        <div class="opt">
+          <h2>OVERLAY</h2>
           <div class="row gap">
             <span>투명도</span><input type="range" id="set-opacity" min="0.3" max="1" step="0.02" />
             <label class="check"><input type="checkbox" id="set-click" /> 클릭 통과</label>
             <label class="check"><input type="checkbox" id="set-adv" /> 어드바이스 표시</label>
           </div>
-          <p class="muted small">게임을 <b>전체 창(테두리 없는 창)</b> 모드로 실행해야 오버레이가 게임 위에 보입니다. 전체 화면(독점) 모드에서는 보이지 않습니다.</p>
+          <p class="muted small">게임은 테두리 없는 창 모드로 켜 주세요. 전체 화면에서는 안 보입니다.</p>
         </div>
 
-        <div class="card col">
-          <h2>결과 화면 기록</h2>
-          <p class="muted small">결과 화면에서 단축키(기본 Insert)를 누르면 화면을 캡처해 곡, 패턴, 점수, MAX COMBO를 읽고 저장합니다. 캡처 이미지는 읽은 뒤 바로 지웁니다.
-            V-Archive 업로드는 위의 "기본으로 켜기" 설정을 따릅니다.</p>
-          <label class="check"><input type="checkbox" id="set-cap-auto" /> 확실하게 읽히면 확인 없이 바로 저장</label>
-          <div class="row gap"><button class="btn" id="btn-capture-test">지금 화면으로 테스트</button></div>
+        <div class="opt">
+          <h2>결과 화면 기록 (INSERT)</h2>
+          <p class="muted small">결과 화면에서 Insert를 누르면 읽어서 저장합니다. 캡처한 이미지는 읽고 바로 지웁니다.</p>
+          <label class="check"><input type="checkbox" id="set-cap-auto" /> 확실하면 바로 저장 (아니면 오버레이에서 확인)</label>
+          <div class="row gap"><button class="btn" id="btn-capture-test">지금 화면으로 해 보기</button></div>
         </div>
 
-        <div class="card col">
-          <h2>단축키</h2>
+        <div class="opt">
+          <h2>KEY</h2>
           <div class="hotkeys" id="hotkeys"></div>
           <div class="row gap"><button class="btn" id="btn-save-hk">단축키 저장</button></div>
-          <p class="muted small">예: Insert, F8, Ctrl+Alt+R</p>
+          
         </div>
 
-        <div class="card col">
+        <div class="opt">
           <label class="check"><input type="checkbox" id="set-autosync" /> 시작할 때 곡 DB와 기록 자동 동기화</label>
         </div>
 
-        <div class="card col legal-card">
-          <h2>안내</h2>
-          <p>해당 앱은 DJMAX IP를 이용한 개인 앱이며 NEOWIZ 사와 무관합니다.<br />DJMAX IP의 출처 © NEOWIZ, DJMAX. All rights reserved.</p>
-          <p>본 앱에는 AI 생성 콘텐츠가 포함되어 있으며 개발에 AI가 관여했습니다.</p>
-        </div>
       </section>
     </main>
+    <footer class="legal">해당 앱은 DJMAX IP를 이용한 개인 앱이며 NEOWIZ 사와 무관합니다. DJMAX IP의 출처 © NEOWIZ, DJMAX. All rights reserved. 본 앱에는 AI 생성 콘텐츠가 포함되어 있으며 개발에 AI가 관여했습니다.</footer>
   </div>
   <script src="../shared/themes.js"></script>
   <script src="../shared/ui.js"></script>

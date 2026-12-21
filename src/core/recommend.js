@@ -4,11 +4,11 @@ const { skillMap, skillFor, topCutoff, round } = require('./analysis');
 const { createRng } = require('./rng');
 
 const CATEGORIES = {
-  growth: { title: '성과 올리기', desc: 'DJ POWER(또는 점수)를 가장 많이 올릴 수 있는 기록' },
-  challenge: { title: '한 단계 도전', desc: '지금 실력보다 살짝 높은 미플레이 패턴' },
-  fill: { title: '안정권 미플레이', desc: '편하게 칠 수 있는데 아직 기록이 없는 패턴' },
-  maxcombo: { title: 'MAX COMBO 노리기', desc: '점수는 충분한데 맥스 콤보가 없는 패턴' },
-  perfect: { title: '퍼펙트 직전', desc: '99.5% 이상, 퍼펙트까지 한 걸음' },
+  growth: { title: '성과 올리기', desc: '점수 올리면 DJ POWER가 많이 오르는 곡' },
+  challenge: { title: '한 단계 도전', desc: '한 레벨 위, 안 쳐 본 곡' },
+  fill: { title: '안정권 미플레이', desc: '칠 만한데 안 쳐 본 곡' },
+  maxcombo: { title: 'MAX COMBO 노리기', desc: '점수는 되는데 맥콤이 없는 곡' },
+  perfect: { title: '퍼펙트 직전', desc: '99.5% 이상' },
 };
 
 /** 같은 점수대에서 순서를 섞어 매번 같은 목록만 나오지 않게 */
@@ -56,11 +56,11 @@ function recommend(patterns, opts = {}) {
           const cut = cutoffs[p.button] ? cutoffs[p.button].cutoff : 0;
           gain = rec.djpower >= cut ? expected - rec.djpower : Math.max(0, expected - cut);
           reason = rec.djpower >= cut
-            ? `TOP50 안의 기록 · 최대 ${round(gap, 2)} 여유`
-            : `TOP50 컷(${round(cut, 2)}) 진입 가능`;
+            ? `TOP50 안, 최대 +${round(gap, 2)}`
+            : `TOP50 컷 ${round(cut, 2)} 넘길 수 있음`;
         } else {
           gain = ((100 - rec.score) * p.level) / 10;
-          reason = `현재 ${rec.score}% · 레벨 대비 향상 여지`;
+          reason = `올릴 여지 ${round(100 - rec.score, 2)}%`;
         }
         // 안정권에서 멀어질수록 실제로 점수를 올릴 가능성이 낮다
         const over = p.level - (comfort + 1);
@@ -69,17 +69,17 @@ function recommend(patterns, opts = {}) {
       }
       // 맥스 콤보
       if (!rec.maxCombo && rec.score >= 97 && p.level <= lim) {
-        out.maxcombo.push({ ...p, reason: `${rec.score}% · 맥스 콤보 미달성`, score: rec.score + p.level + jitter(rng, 1) });
+        out.maxcombo.push({ ...p, reason: '맥콤 없음', score: rec.score + p.level + jitter(rng, 1) });
       }
       // 퍼펙트 직전
       if (rec.score >= 99.5 && rec.score < 100) {
-        out.perfect.push({ ...p, reason: `${rec.score}% · 퍼펙트까지 ${round(100 - rec.score, 2)}%`, score: rec.score + jitter(rng, 0.2) });
+        out.perfect.push({ ...p, reason: `퍼펙트까지 ${round(100 - rec.score, 2)}%`, score: rec.score + jitter(rng, 0.2) });
       }
     } else {
       if (p.level > comfort && p.level <= lim + 1) {
-        out.challenge.push({ ...p, reason: `안정권 Lv.${comfort} → Lv.${p.level} 도전`, score: -Math.abs(p.level - (comfort + 1)) + jitter(rng, 1.5) });
+        out.challenge.push({ ...p, reason: `안정권 ${comfort} → ${p.level}`, score: -Math.abs(p.level - (comfort + 1)) + jitter(rng, 1.5) });
       } else if (p.level <= comfort && p.level >= comfort - 3) {
-        out.fill.push({ ...p, reason: `Lv.${p.level} · 안정권 내 미플레이`, score: p.level + jitter(rng, 1.5) });
+        out.fill.push({ ...p, reason: '안 쳐 본 곡', score: p.level + jitter(rng, 1.5) });
       }
     }
   }

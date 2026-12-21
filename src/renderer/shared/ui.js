@@ -26,37 +26,64 @@
     return h('span', { class: `badge diff-${p.diff}` }, `${p.button}B ${DIFF_NAME[p.diff] || p.diff} ${p.level}`);
   }
 
+  /** 선곡 화면처럼 레벨 숫자가 크게 들어간 네모 */
+  function levelBox(p) {
+    return h('div', { class: `lv diff-${p.diff}` }, h('span', { class: 'lv-b' }, `${p.button}B ${p.diff}`), h('b', null, p.level));
+  }
+
   function recordText(rec) {
-    if (!rec) return '기록 없음';
-    const parts = [`${rec.score.toFixed(2)}%`];
-    if (rec.score >= 100) parts.push('PERFECT');
-    else if (rec.maxCombo) parts.push('MAX COMBO');
-    if (Number.isFinite(rec.djpower)) parts.push(`DJP ${rec.djpower}`);
-    if (rec.source === 'local') parts.push('자체 기록');
-    return parts.join(' · ');
+    if (!rec) return '-';
+    let t = `${rec.score.toFixed(2)}%`;
+    if (rec.score >= 100) t += '  PERFECT';
+    else if (rec.maxCombo) t += '  MC';
+    return t;
   }
 
   /**
-   * @param {object} p 패턴 (advice, record 포함)
-   * @param {object} opts { actions: [{label, onclick, primary}], compact, showAdvice }
+   * 목록 한 줄. 줄을 누르면 onclick (보통 오버레이에 띄우기)
+   * @param {object} opts { onclick, extra: Node, note }
    */
-  function patternCard(p, opts = {}) {
-    const actions = (opts.actions || []).map((a) =>
-      h('button', { class: a.primary ? 'btn primary small' : 'btn small', onclick: () => a.onclick(p), title: a.title || null }, a.label)
+  function patternRow(p, opts = {}) {
+    const rec = p.record;
+    const row = h('div', { class: `prow ${opts.onclick ? 'click' : ''}`, dataset: { id: p.id }, title: opts.onclick ? '누르면 오버레이에 띄웁니다' : null },
+      levelBox(p),
+      h('div', { class: 'pname' }, h('div', { class: 'n' }, p.name), h('div', { class: 'c' }, p.composer, h('span', { class: 'dlc' }, p.dlc))),
+      h('div', { class: 'pnote' }, opts.note ?? p.reason ?? ''),
+      h('div', { class: `pscore ${rec ? '' : 'none'} ${rec && rec.score >= 100 ? 'pf' : rec && rec.maxCombo ? 'mc' : ''}` }, recordText(rec)),
+      opts.extra || null
     );
-    return h(
-      'div',
-      { class: `card pattern ${opts.compact ? 'compact' : ''}`, dataset: { id: p.id } },
-      h('div', { class: 'row space' }, badge(p), p.category ? h('span', { class: 'tag' }, p.category) : null),
-      h('div', { class: 'song-name', title: p.name }, p.name),
-      h('div', { class: 'muted small' }, p.composer, p.dlc ? ` · ${p.dlc}` : ''),
-      h('div', { class: `record ${p.record ? '' : 'none'}` }, recordText(p.record)),
-      p.reason ? h('div', { class: 'reason' }, p.reason) : null,
-      opts.showAdvice !== false && p.advice
-        ? h('ul', { class: 'advice' }, p.advice.lines.map((l) => h('li', null, l)))
+    if (opts.onclick) row.addEventListener('click', (e) => {
+      if (e.target.closest('input, button, label, select')) return;
+      opts.onclick(p);
+    });
+    return row;
+  }
+
+  /** 뽑힌 곡 크게 (랜덤 결과 · 오버레이) */
+  function resultPanel(p, opts = {}) {
+    const rec = p.record;
+    return h('div', { class: 'result pop' },
+      h('div', { class: 'result-top' },
+        levelBox(p),
+        h('div', { class: 'result-name' },
+          h('div', { class: 'n' }, p.name),
+          h('div', { class: 'c' }, p.composer, h('span', { class: 'dlc' }, p.dlc)))),
+      h('div', { class: 'result-rec' },
+        h('div', null, h('span', { class: 'k' }, 'BEST'), h('b', null, rec ? `${rec.score.toFixed(2)}%` : '-')),
+        rec && Number.isFinite(rec.djpower) ? h('div', null, h('span', { class: 'k' }, 'DJ POWER'), h('b', null, rec.djpower)) : null,
+        rec && (rec.maxCombo || rec.score >= 100) ? h('div', null, h('span', { class: 'k' }, 'CLEAR'), h('b', { class: 'ok' }, rec.score >= 100 ? 'PERFECT' : 'MC')) : null,
+        p.advice && p.advice.target ? h('div', null, h('span', { class: 'k' }, 'NEXT'), h('b', null, `${p.advice.target}%`)) : null),
+      p.reason ? h('div', { class: 'result-reason' }, p.reason) : null,
+      opts.showAdvice !== false && p.advice && p.advice.lines.length
+        ? h('div', { class: 'result-adv' }, p.advice.lines.filter((l) => !/→ 목표/.test(l)).join('. '))
         : null,
-      actions.length ? h('div', { class: 'row gap actions' }, actions) : null
+      opts.extra || null
     );
+  }
+
+  /** 예전 이름 호환 (작은 목록용) */
+  function patternCard(p, opts = {}) {
+    return patternRow(p, opts);
   }
 
   function toast(msg, kind) {
@@ -90,10 +117,10 @@
 
   /** 점수 기록 폼 (자체 저장 + 선택적 V-Archive 등록) */
   function scoreForm(p, onSubmitted, opts = {}) {
-    const score = h('input', { type: 'number', min: 0, max: 100, step: 0.01, placeholder: '점수 %', class: 'score-input' });
+    const score = h('input', { type: 'number', min: 0, max: 100, step: 0.01, placeholder: '0.00', class: 'score-input' });
     const mc = h('input', { type: 'checkbox' });
     const up = h('input', { type: 'checkbox', checked: !!opts.upload });
-    const btn = h('button', { class: 'btn small primary' }, '기록 저장');
+    const btn = h('button', { class: 'btn small primary' }, '저장');
     const submit = async () => {
       const v = parseFloat(score.value);
       if (!(v >= 0 && v <= 100)) return toast('점수를 0~100 사이로 입력하세요', 'err');
@@ -109,8 +136,8 @@
     };
     btn.addEventListener('click', submit);
     score.addEventListener('keydown', (e) => e.key === 'Enter' && submit());
-    return h('div', { class: 'row gap score-form' }, score, h('label', { class: 'check' }, mc, 'MAX COMBO'), h('label', { class: 'check small muted', title: '설정에서 userNo·토큰 필요' }, up, 'V-Archive'), btn);
+    return h('div', { class: 'score-form' }, score, h('label', { class: 'check' }, mc, 'MC'), h('label', { class: 'check muted', title: '설정에서 userNo와 토큰을 넣어야 합니다' }, up, 'V-A'), btn);
   }
 
-  window.UI = { h, badge, patternCard, recordText, toast, guard, fmtDate, scoreForm, DIFF_NAME };
+  window.UI = { h, badge, levelBox, patternRow, resultPanel, patternCard, recordText, toast, guard, fmtDate, scoreForm, DIFF_NAME };
 })();

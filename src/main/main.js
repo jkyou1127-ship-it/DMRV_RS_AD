@@ -217,6 +217,15 @@ function registerIpc() {
     return r;
   });
   handle('plays', (limit) => engine.plays(limit));
+  // 자체 기록 → V-Archive 한꺼번에 보내기
+  handle('pendingUploads', () => engine.pendingUploads());
+  handle('uploadLocal', async (ids) => {
+    const token = secrets.get();
+    if (!token || !engine.settings.userNo) throw new Error('OPTION에서 V-Archive userNo와 토큰을 먼저 넣어 주세요');
+    const r = await engine.uploadLocal({ ids: Array.isArray(ids) ? ids : null, token, onProgress: (done, total) => send('upload-progress', { done, total }) });
+    send('state-changed');
+    return r;
+  });
   handle('exportLocal', async () => {
     const { canceled, filePath } = await dialog.showSaveDialog(mainWin, {
       title: '자체 기록 내보내기',

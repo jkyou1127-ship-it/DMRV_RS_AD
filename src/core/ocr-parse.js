@@ -60,7 +60,8 @@ function parseBreak(text) {
 
 /** "6B MAXIMUM" 처럼 버튼과 난이도가 붙어 있는 줄이 가장 믿을 만하다 */
 function parseMode(text) {
-  const m = /(?:^|[^0-9])([4568])\s*(?:B|BUTTONS?)\W{0,4}(NORMAL|HARD|MAXIMUM|SC)(?![A-Z])/i.exec(text);
+  // OCR 이 B 를 8 로 읽는 경우가 많다 ("6B" → "68")
+  const m = /(?:^|[^0-9])([4568])\s*(?:B|8|BUTTONS?)\W{0,4}(NORMAL|HARD|MAXIMUM|SC)(?![A-Z])/i.exec(text);
   if (!m) return null;
   const map = { NORMAL: 'NM', HARD: 'HD', MAXIMUM: 'MX', SC: 'SC' };
   return { button: Number(m[1]), diff: map[m[2].toUpperCase()] };

@@ -133,11 +133,12 @@ test('어드바이스: 실력 요약과 약점 레벨', () => {
   }
   const view = attachRecords(patterns, indexRecords(recs));
   const res = analyze(view, { buttons: [4], now: '2026-12-21' });
-  assert.ok(res.tips.some((t) => /4B NM~MX: 안정권/.test(t.title)));
+  assert.equal(res.skills['4:NORMAL'].practice.levelMin, res.skills['4:NORMAL'].comfort);
   const weak = res.tips.find((t) => /Lv\.7 이 상대적으로 약합니다/.test(t.title));
   assert.ok(weak, JSON.stringify(res.tips.map((t) => t.title)));
   assert.equal(weak.action.filter.levelMin, 7);
-  assert.ok(res.tips.some((t) => /최근 2주간 갱신한 기록 \d+개/.test(t.title)));
+  assert.ok(!res.tips.some((t) => /2주 넘게/.test(t.title)));
+  assert.ok(analyze(view, { buttons: [4], now: '2027-02-01' }).tips.some((t) => /2주 넘게/.test(t.title)));
 });
 
 test('패턴 어드바이스 (오버레이용)', () => {
@@ -328,6 +329,7 @@ test('결과 화면 OCR 해석', () => {
   const sub = parseResultText('xx Black Swan\n5B SC\n90.00%', db);
   assert.equal(sub.name, 'Black Swan');
 
+  assert.equal(parseResultText('BlackCat\n58 SC\n97.00%', db).patternId, '8:5:SC');
   assert.equal(parseRate('MAX 100% 500\nMAX 90% 3\n 97.05%'), 97.05);
   assert.equal(parseButton('8 BUTTONS'), 8);
   assert.equal(parseButton('SCORE 4567'), null);
@@ -345,4 +347,33 @@ test('엔진: 캡처 해석은 저장 후보 패턴을 함께 준다', async () 
   assert.equal(r.pattern.name, 'Song 12');
   assert.ok(r.options.length >= 12);
   assert.equal(e.settings.hotkeys.capture, 'Insert');
+});
+
+test('자체 기록 → V-Archive 한꺼번에 보내기', async () => {
+  const client = fakeClient();
+  const e = new Engine({ client, storage: memoryStorage() });
+  e.load();
+  await e.syncSongs();
+  e.saveSettings({ nickname: 'tester', userNo: '123' });
+  await e.syncRecords();
+  const va = e.view.find((p) => p.record && p.record.score < 95);
+  const fresh = e.view.filter((p) => !p.record).slice(0, 2);
+  await e.recordPlay({ patternId: va.id, score: va.record.score - 2 }); // V-Archive 가 더 높음 → 안 보냄
+  await e.recordPlay({ patternId: fresh[0].id, score: 91.5, maxCombo: true });
+  await e.recordPlay({ patternId: fresh[1].id, score: 88 });
+  const pend = e.pendingUploads();
+  assert.deepEqual(pend.map((x) => x.id).sort(), fresh.map((p) => p.id).sort());
+
+  const r = await e.uploadLocal({ ids: [fresh[0].id], token: 't', delayMs: 0 });
+  assert.deepEqual([r.sent, r.total], [1, 1]);
+  assert.equal(client.submitted.at(-1).play.score, 91.5);
+  assert.deepEqual(e.pendingUploads().map((x) => x.id), [fresh[1].id]);
+
+  // 토큰 오류면 멈춘다
+  await e.recordPlay({ patternId: e.view.filter((p) => !p.record)[0].id, score: 70 });
+  client.submitScore = async () => { const err = new Error('토큰 오류'); err.status = 401; throw err; };
+  const r2 = await e.uploadLocal({ token: 'bad', delayMs: 0 });
+  assert.equal(r2.sent, 0);
+  assert.equal(r2.failed.length, 1);
+  assert.equal(r2.total, 2);
 });

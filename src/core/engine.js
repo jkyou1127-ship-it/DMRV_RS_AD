@@ -239,6 +239,11 @@ class Engine {
           { userNo: this.settings.userNo, token },
           { name: song.name, dlc: song.dlc, composer: song.composer, button: p.button, pattern: p.diff, score: s, maxCombo }
         );
+        const cur = this.local.best.find((r) => r.id === patternId);
+        if (cur) {
+          cur.uploaded = { score: s, maxCombo: !!maxCombo, at: new Date().toISOString() };
+          this.storage.write('local', this.local);
+        }
       } catch (e) {
         uploadError = e.message; // 로컬 저장은 이미 끝났으므로 실패만 알린다
       }
@@ -260,6 +265,57 @@ class Engine {
       ? this.view.filter((p) => p.songId === r.songId).map((p) => ({ id: p.id, button: p.button, diff: p.diff, level: p.level }))
       : [];
     return { ...r, options, rawText: String(text || '').slice(0, 2000), pattern: r.patternId ? this.getPattern(r.patternId) : null };
+  }
+
+  /**
+   * V-Archive 로 보낼 만한 자체 기록: V-Archive 에 없거나, 점수가 더 높거나, MAX COMBO 가 새로 생긴 것
+   * (이미 같은 값으로 올린 기록은 뺀다)
+   */
+  pendingUploads() {
+    const va = new Map(this.records.map((r) => [r.id, r]));
+    const out = [];
+    for (const r of this.local.best) {
+      const v = va.get(r.id);
+      const better = !v || r.score > v.score || (r.maxCombo && !v.maxCombo);
+      const sent = r.uploaded && r.uploaded.score >= r.score && (!r.maxCombo || r.uploaded.maxCombo);
+      if (!better || sent) continue;
+      const p = this.view.find((x) => x.id === r.id);
+      if (!p) continue;
+      out.push({ id: r.id, name: p.name, button: p.button, diff: p.diff, level: p.level, score: r.score, maxCombo: r.maxCombo, vaScore: v ? v.score : null, vaMaxCombo: v ? v.maxCombo : false });
+    }
+    return out.sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
+  }
+
+  /**
+   * 자체 기록을 V-Archive 로 한꺼번에 보낸다 (순서대로, 사이에 잠깐 쉼)
+   * @param {string[]|null} ids null 이면 보낼 만한 기록 전부
+   */
+  async uploadLocal({ ids = null, token, delayMs = 300, onProgress } = {}) {
+    const pending = this.pendingUploads();
+    const list = ids ? pending.filter((x) => ids.includes(x.id)) : pending;
+    const results = [];
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
+      const p = this.view.find((v) => v.id === x.id);
+      const song = this.songs.find((v) => v.id === p.songId);
+      try {
+        await this.client.submitScore(
+          { userNo: this.settings.userNo, token },
+          { name: song.name, dlc: song.dlc, composer: song.composer, button: p.button, pattern: p.diff, score: x.score, maxCombo: x.maxCombo }
+        );
+        const best = this.local.best.find((r) => r.id === x.id);
+        if (best) best.uploaded = { score: x.score, maxCombo: x.maxCombo, at: new Date().toISOString() };
+        results.push({ id: x.id, ok: true });
+      } catch (e) {
+        results.push({ id: x.id, ok: false, error: e.message });
+        // 토큰이 틀리면 나머지도 다 실패하니 멈춘다
+        if (e.status === 401 || e.status === 403) break;
+      }
+      if (onProgress) onProgress(i + 1, list.length);
+      if (delayMs && i < list.length - 1) await new Promise((r) => setTimeout(r, delayMs));
+    }
+    this.storage.write('local', this.local);
+    return { sent: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok), total: list.length };
   }
 
   plays(limit = 100) {

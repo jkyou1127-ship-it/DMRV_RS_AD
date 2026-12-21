@@ -1,7 +1,7 @@
 /* 데스크톱 앱 (아웃게임) */
 (function () {
   'use strict';
-  const { h, patternCard, toast, guard, fmtDate, scoreForm } = window.UI;
+  const { h, patternRow, resultPanel, toast, guard, fmtDate, scoreForm } = window.UI;
   const api = window.api;
   const $ = (id) => document.getElementById(id);
 
@@ -17,7 +17,10 @@
       document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === `tab-${b.dataset.tab}`));
       if (b.dataset.tab === 'recommend') loadReco();
       if (b.dataset.tab === 'advice') loadAdvice();
-      if (b.dataset.tab === 'plays') loadPlays();
+      if (b.dataset.tab === 'plays') {
+        loadPlays();
+        loadPending();
+      }
     })
   );
 
@@ -37,17 +40,8 @@
     );
   }
 
-  // ---------- 공통 카드 액션 ----------
-  const cardActions = [
-    { label: '오버레이에 표시', primary: true, onclick: (p) => guard(() => api.showInOverlay(p.id)) },
-    {
-      label: '즐겨찾기',
-            onclick: async (p) => {
-        const on = await guard(() => api.toggleFavorite(p.songId));
-        if (on !== undefined) toast(on ? `${p.name} 즐겨찾기 추가` : `${p.name} 즐겨찾기 해제`);
-      },
-    },
-  ];
+  // 줄을 누르면 오버레이에 띄운다
+  const toOverlay = (p) => guard(() => api.showInOverlay(p.id), `${p.name} 오버레이에 띄움`);
 
   function emptyBox(msg) {
     return h('div', { class: 'empty' }, msg);
@@ -90,7 +84,7 @@
     $('f-query').value = filter.query || '';
     $('f-lquick').replaceChildren(
       ...[[1, 5], [6, 9], [10, 12], [13, 15], [1, 15]].map(([a, b]) =>
-        h('button', { class: 'btn', onclick: () => { $('f-lmin').value = a; $('f-lmax').value = b; onFilterChange(); } }, a === b ? `${a}` : `${a}~${b}`)
+        h('button', { class: 'btn', onclick: () => { $('f-lmin').value = a; $('f-lmax').value = b; onFilterChange(); } }, a === b ? `${a}` : `${a}-${b}`)
       )
     );
   }
@@ -99,7 +93,7 @@
   async function onFilterChange() {
     filter = readFilter();
     const n = await guard(() => api.countCandidates(filter));
-    if (n !== undefined) $('cand-count').textContent = `후보 ${n}개 패턴`;
+    if (n !== undefined) $('cand-count').textContent = `${n}개 중에서`;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => api.saveSettings({ filter }), 400);
   }
@@ -112,16 +106,21 @@
   function renderPicks(res) {
     const box = $('random-result');
     if (!res.picks.length) {
-      box.replaceChildren(emptyBox(state && state.counts.songs === 0 ? '곡 DB가 없습니다. 설정에서 "곡 DB 갱신"을 눌러 주세요.' : '조건에 맞는 패턴이 없습니다. 필터를 넓혀 보세요.'));
+      box.replaceChildren(emptyBox(state && state.counts.songs === 0 ? '곡 목록이 없습니다. OPTION에서 곡 DB 갱신을 눌러 주세요.' : '조건에 맞는 곡이 없습니다.'));
       return;
     }
-    box.replaceChildren(...res.picks.map((p) => patternCard(p, { actions: cardActions })));
+    const acts = (p) => h('div', { class: 'acts' },
+      h('button', { class: 'btn small primary', onclick: () => toOverlay(p) }, '오버레이에 띄우기'),
+      h('button', { class: 'btn small', onclick: () => guard(() => api.toggleFavorite(p.songId)).then((on) => on !== undefined && toast(on ? '즐겨찾기에 넣었습니다' : '즐겨찾기에서 뺐습니다')) }, '즐겨찾기'));
+    const [first, ...rest] = res.picks;
+    box.replaceChildren(resultPanel(first, { extra: acts(first) }));
+    if (rest.length) box.append(h('div', { class: 'list' }, rest.map((p) => patternRow(p, { onclick: toOverlay }))));
   }
 
   function renderHistory() {
     const box = $('history');
     const list = (state && state.history) || [];
-    box.replaceChildren(...(list.length ? list.slice(0, 12).map((p) => patternCard(p, { compact: true, showAdvice: false })) : [emptyBox('아직 뽑은 곡이 없습니다')]));
+    box.replaceChildren(...(list.length ? list.slice(0, 15).map((p) => patternRow(p, { onclick: toOverlay, note: '' })) : [emptyBox('-')]));
   }
 
   // ---------- 추천 ----------
@@ -130,14 +129,14 @@
     const cats = await guard(() => api.recommend({ buttons: [...recoButtons] }));
     if (!cats) return;
     if (cats.every((c) => c.items.length === 0)) {
-      box.replaceChildren(emptyBox(state && state.counts.records ? '선택한 버튼에 추천할 패턴이 없습니다.' : 'V-Archive 기록을 불러오면 추천을 받을 수 있습니다 (설정 탭).'));
+      box.replaceChildren(emptyBox(state && state.counts.records ? '추천할 곡이 없습니다.' : '기록이 있어야 추천할 수 있습니다. V-Archive 기록을 불러오거나 INPUT에서 점수를 넣어 주세요.'));
       return;
     }
     box.replaceChildren(
       ...cats.filter((c) => c.items.length).map((c) =>
         h('div', { class: 'reco-cat' },
-          h('h2', null, c.title, h('small', null, c.desc)),
-          h('div', { class: 'grid' }, c.items.map((p) => patternCard(p, { actions: cardActions })))
+          h('div', { class: 'sect' }, c.title, h('span', null, c.desc)),
+          h('div', { class: 'list' }, c.items.map((p) => patternRow(p, { onclick: toOverlay })))
         )
       )
     );
@@ -149,22 +148,31 @@
     const res = await guard(() => api.advice({ buttons: [...adviceButtons] }));
     if (!res) return;
     const s = res.summary;
-    const stat = (v, label) => h('div', { class: 'stat' }, h('b', null, v ?? '-'), h('span', null, label));
+    const stat = (v, label) => h('div', null, h('b', null, v ?? '-'), h('span', null, label));
     $('advice-summary').replaceChildren(
-      stat(`${s.played}/${s.total}`, '플레이한 패턴'),
-      stat(s.avg !== undefined ? `${s.avg}%` : '-', '평균 점수'),
-      stat(s.maxCombo, 'MAX COMBO'),
-      stat(s.perfect, 'PERFECT'),
-      stat(s.unplayed, '미플레이 패턴')
+      stat(`${s.played}/${s.total}`, 'PLAYED'),
+      stat(s.avg !== undefined ? `${s.avg}%` : '-', 'AVERAGE'),
+      stat(s.maxCombo ?? '-', 'MAX COMBO'),
+      stat(s.perfect ?? '-', 'PERFECT')
     );
+    const cell = (b, scale) => {
+      const sk = res.skills[`${b}:${scale}`];
+      if (!sk || sk.comfort === null) return h('div', { class: 'sk none' }, '-');
+      return h('button', { class: 'sk', title: `기록 ${sk.played}개`, onclick: () => applyAction({ type: 'random', filter: sk.practice }) }, h('b', null, sk.comfort), h('span', null, `/ ${sk.limit}`));
+    };
+    const btns = [...adviceButtons].sort();
+    $('advice-skill').replaceChildren(
+      h('div'), ...btns.map((b) => h('div', { class: 'skh' }, `${b}B`)),
+      h('div', { class: 'skh' }, 'NM-MX'), ...btns.map((b) => cell(b, 'NORMAL')),
+      h('div', { class: 'skh' }, 'SC'), ...btns.map((b) => cell(b, 'SC'))
+    );
+    $('advice-skill').style.gridTemplateColumns = `70px repeat(${btns.length}, 90px)`;
     $('advice-tips').replaceChildren(
       ...res.tips.map((t) =>
-        h('div', { class: `card tip ${t.level}` },
-          h('div', { class: 'row space' },
-            h('div', { class: 't' }, t.title),
-            t.action ? h('button', { class: 'btn small', onclick: () => applyAction(t.action) }, '이 조건으로 뽑기') : null
-          ),
-          h('div', { class: 'd' }, t.detail)
+        h('div', { class: `tipline ${t.level}` },
+          h('i'),
+          h('div', null, h('div', { class: 't' }, t.title), h('div', { class: 'd' }, t.detail)),
+          t.action ? h('button', { class: 'link', onclick: () => applyAction(t.action) }, '이 조건으로 뽑기') : h('span')
         )
       )
     );
@@ -173,10 +181,10 @@
       if (!sk.stats.length) continue;
       const [b, scale] = key.split(':');
       tables.push(
-        h('div', { class: 'card' },
-          h('h2', null, `${b}B ${scale === 'SC' ? 'SC' : 'NM~MX'}`, h('span', { class: 'muted small' }, `  안정권 ${sk.comfort} · 상한 ${sk.limit}`)),
+        h('div', null,
+          h('div', { class: 'lvhead' }, `${b}B ${scale === 'SC' ? 'SC' : 'NM-MX'}`, h('span', null, `안정권 ${sk.comfort}  상한 ${sk.limit}`)),
           h('table', { class: 'lvtable' },
-            h('tr', null, h('th', null, 'Lv'), h('th', null, '개수'), h('th', null, '평균'), h('th', null, ''), h('th', null, 'MC'), h('th', null, 'P')),
+            h('tr', null, h('th', null, 'LV'), h('th', null, 'PLAY'), h('th', null, 'AVG'), h('th', null, ''), h('th', null, 'MC'), h('th', null, 'PF')),
             sk.stats.map((r) =>
               h('tr', { class: r.level === sk.comfort ? 'comfort' : r.level === sk.limit ? 'limit' : '' },
                 h('td', null, r.level),
@@ -219,9 +227,7 @@
     box.replaceChildren(
       ...(list.length
         ? list.map((p) => {
-            const card = patternCard(p, { actions: cardActions });
-            card.append(scoreForm(p, () => runSearch(), { upload: state && state.settings.uploadByDefault }));
-            return card;
+            return patternRow(p, { note: '', extra: scoreForm(p, () => runSearch(), { upload: state && state.settings.uploadByDefault }) });
           })
         : [emptyBox('검색 결과가 없습니다')])
     );
@@ -232,16 +238,46 @@
     const plays = await guard(() => api.plays(300));
     if (!plays || !state) return;
     const c = state.counts;
-    const stat = (v, label) => h('div', { class: 'stat' }, h('b', null, v), h('span', null, label));
-    $('plays-summary').replaceChildren(stat(c.plays, '플레이 로그'), stat(c.local, '자체 기록 패턴'), stat(c.varchive, 'V-Archive 기록'), stat(c.records, '합친 기록'));
+    const stat = (v, label) => h('div', null, h('b', null, v), h('span', null, label));
+    $('plays-summary').replaceChildren(stat(c.plays, 'PLAYS'), stat(c.local, 'ADVICEMAX'), stat(c.varchive, 'V-ARCHIVE'), stat(c.records, 'TOTAL'));
     const D = window.UI.DIFF_NAME;
     $('plays-table').replaceChildren(
-      h('tr', null, h('th', null, '곡'), h('th', null, '패턴'), h('th', null, '점수'), h('th', null, 'MC'), h('th', null, '날짜')),
+      h('tr', null, h('th', null, 'SONG'), h('th', null, 'PATTERN'), h('th', null, 'RATE'), h('th', null, 'MC'), h('th', null, 'DATE')),
       ...(plays.length
-        ? plays.map((x) => h('tr', null, h('td', null, x.name), h('td', null, `${x.button}B ${D[x.diff]} ${x.level}`), h('td', null, x.score.toFixed(2)), h('td', null, x.maxCombo ? '✔' : ''), h('td', null, fmtDate(x.at))))
-        : [h('tr', null, h('td', { colspan: 5, class: 'muted' }, '아직 입력한 기록이 없습니다. 오버레이나 검색 탭에서 점수를 입력하세요.'))])
+        ? plays.map((x) => h('tr', null, h('td', null, x.name), h('td', null, `${x.button}B ${D[x.diff]} ${x.level}`), h('td', null, x.score.toFixed(2)), h('td', null, x.maxCombo ? 'O' : ''), h('td', null, fmtDate(x.at))))
+        : [h('tr', null, h('td', { colspan: 5, class: 'muted' }, '아직 없습니다. 결과 화면에서 Insert를 누르거나 INPUT에서 넣어 주세요.'))])
     );
   }
+  // ---------- V-Archive 로 보내기 ----------
+  async function loadPending() {
+    const list = await guard(() => api.pendingUploads());
+    if (!list) return;
+    $('up-info').textContent = list.length ? `${list.length}개` : '';
+    $('btn-up-sel').disabled = $('btn-up-all').disabled = list.length === 0;
+    $('up-list').replaceChildren(
+      ...(list.length
+        ? list.map((x) => {
+            const cb = h('input', { type: 'checkbox', checked: true, dataset: { id: x.id } });
+            const note = x.vaScore === null ? 'V-Archive에 없음' : `V-Archive ${x.vaScore.toFixed(2)}%${x.vaMaxCombo ? ' MC' : ''}`;
+            return patternRow({ ...x, composer: '', dlc: '', record: { score: x.score, maxCombo: x.maxCombo } }, { note, extra: h('label', { class: 'check' }, cb) });
+          })
+        : [emptyBox('보낼 기록이 없습니다. V-Archive보다 높은 기록만 여기 나옵니다.')])
+    );
+  }
+  async function upload(ids) {
+    $('btn-up-sel').disabled = $('btn-up-all').disabled = true;
+    const r = await guard(() => api.uploadLocal(ids));
+    if (r) toast(r.failed.length ? `${r.sent}개 보냄, ${r.failed.length}개 실패: ${r.failed[0].error}` : `${r.sent}개를 V-Archive에 보냈습니다`, r.failed.length ? 'err' : 'ok');
+    loadPending();
+  }
+  $('btn-up-all').addEventListener('click', () => upload(null));
+  $('btn-up-sel').addEventListener('click', () => {
+    const ids = [...document.querySelectorAll('#up-list input:checked')].map((i) => i.dataset.id);
+    if (!ids.length) return toast('보낼 기록을 골라 주세요', 'err');
+    upload(ids);
+  });
+  api.on('upload-progress', ({ done, total }) => ($('up-info').textContent = `보내는 중 ${done}/${total}`));
+
   $('btn-export').addEventListener('click', () => guard(() => api.exportLocal(), (f) => (f ? `저장했습니다: ${f}` : '취소했습니다')));
   $('btn-import').addEventListener('click', async () => {
     const r = await guard(() => api.importLocal(), (x) => (x ? `가져왔습니다 (패턴 ${x.best}개, 로그 ${x.plays}개)` : '취소했습니다'));
@@ -279,7 +315,7 @@
     $('hotkeys').replaceChildren(
       ...Object.entries(names).flatMap(([k, label]) => [h('span', null, label), h('input', { type: 'text', value: s.hotkeys[k] || '', dataset: { hk: k } })])
     );
-    $('hk-random').textContent = s.hotkeys.random ? `게임 중에는 ${s.hotkeys.random.replace('CommandOrControl', 'Ctrl')}` : '';
+    $('hk-random').textContent = s.hotkeys.random ? `게임 중 ${s.hotkeys.random.replace('CommandOrControl', 'Ctrl')}` : '';
   }
 
   function renderThemes() {
@@ -366,13 +402,12 @@
     renderSettings();
     renderThemes();
     renderHistory();
-    $('status').innerHTML = '';
+    $('status').replaceChildren();
     $('status').append(
-      h('div', null, state.settings.nickname ? state.settings.nickname : 'V-Archive 미연결'),
-      h('div', null, `곡 ${state.counts.songs} · 기록 ${state.counts.records}`),
-      h('div', null, `자체 ${state.counts.local} · V-Archive ${state.counts.varchive}`)
+      h('div', null, h('b', null, state.settings.nickname || 'GUEST')),
+      h('div', null, `${state.counts.songs}곡  기록 ${state.counts.records}`)
     );
-    if (state.counts.songs === 0) $('random-result').replaceChildren(emptyBox('곡 DB가 없습니다. 설정 탭에서 "곡 DB 갱신"을 눌러 주세요 (자동 동기화가 켜져 있으면 잠시 후 채워집니다).'));
+    if (state.counts.songs === 0) $('random-result').replaceChildren(emptyBox('곡 목록이 없습니다. OPTION에서 곡 DB 갱신을 눌러 주세요.'));
   }
 
   toggleGroup($('r-buttons'), [4, 5, 6, 8], recoButtons, loadReco, (v) => `${v}B`);

@@ -62,15 +62,9 @@ label.check { display: inline-flex; align-items: center; gap: 4px; cursor: point
   border-radius: var(--radius);
   padding: 12px 14px;
 }
-.card.pattern { display: flex; flex-direction: column; gap: 4px; }
-.song-name { font-size: 17px; font-weight: 800; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card.compact .song-name { font-size: 15px; }
-.record { font-variant-numeric: tabular-nums; color: var(--accent); font-size: 13px; }
+.card.compact .record { font-variant-numeric: tabular-nums; color: var(--accent); font-size: 13px; }
 .record.none { color: var(--muted); }
 .reason { font-size: 12px; color: var(--warn); }
-.advice { margin: 4px 0 0; padding-left: 16px; color: var(--text); opacity: .82; font-size: 12px; }
-.advice li { margin: 1px 0; }
-.actions { margin-top: 6px; }
 .tag { font-size: 11px; color: var(--accent-2); letter-spacing: .5px; }
 
 .badge { font-size: 11px; font-weight: 900; font-style: italic; padding: 2px 8px; letter-spacing: .5px; color: #000; }
@@ -88,8 +82,6 @@ label.check { display: inline-flex; align-items: center; gap: 4px; cursor: point
 .toggle-group.diff button.on[data-v=MX] { background: var(--mx); color: #fff; }
 .toggle-group.diff button.on[data-v=SC] { background: var(--sc); color: #fff; }
 
-.score-input { width: 96px; }
-.score-form { margin-top: 6px; }
 
 #toasts { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 99; }
 .toast { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 8px 14px; }
@@ -98,3 +90,49 @@ label.check { display: inline-flex; align-items: center; gap: 4px; cursor: point
 
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--line); }
+
+/* 결과 패널 */
+.result { border: 1px solid var(--line); border-top: 3px solid var(--accent-2); background: var(--panel); padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.result + .result { margin-top: 10px; }
+.result-top { display: flex; gap: 16px; align-items: center; }
+.result-top .lv { width: 66px; height: 66px; }
+.result-top .lv b { font-size: 34px; }
+.result-name { min-width: 0; }
+.result-name .n { font-size: 30px; font-weight: 900; font-style: italic; line-height: 1.1; word-break: keep-all; }
+.result-name .c { color: var(--muted); margin-top: 4px; }
+.result-rec { display: flex; gap: 34px; font-variant-numeric: tabular-nums; }
+.result-rec .k { display: block; white-space: nowrap; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; color: var(--muted); }
+.result-rec b { font-size: 22px; font-weight: 900; font-style: italic; }
+.result-rec b.ok { color: var(--accent); }
+.result-reason { color: var(--accent-2); font-size: 13px; }
+.result-adv { color: var(--muted); font-size: 13px; }
+.acts { display: flex; gap: 8px; align-items: center; }
+
+/* 레벨 네모 */
+.lv { width: 44px; height: 44px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #000; line-height: 1; }
+.lv b { font-size: 21px; font-weight: 900; font-style: italic; }
+.lv-b { font-size: 8px; font-weight: 800; letter-spacing: .5px; margin-bottom: 2px; }
+.lv.diff-NM { background: var(--nm); }
+.lv.diff-HD { background: var(--hd); }
+.lv.diff-MX { background: var(--mx); color: #fff; }
+.lv.diff-SC { background: var(--sc); color: #fff; }
+
+/* 목록 */
+.list { display: flex; flex-direction: column; }
+.prow { display: grid; grid-template-columns: 44px minmax(180px, 2fr) minmax(120px, 1.4fr) 120px auto; gap: 14px; align-items: center; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.prow.click { cursor: pointer; }
+.prow.click:hover { background: var(--panel); }
+.pname { min-width: 0; }
+.pname .n { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pname .c, .result-name .c { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlc { margin-left: 10px; opacity: .7; }
+.pnote { font-size: 12px; color: var(--muted); }
+.pscore { text-align: right; font-weight: 800; font-style: italic; font-variant-numeric: tabular-nums; }
+.pscore.none { color: var(--muted); font-weight: 400; }
+.pscore.mc { color: var(--accent); }
+.pscore.pf { color: var(--accent-2); }
+.empty { color: var(--muted); padding: 26px 8px; }
+
+.score-form { display: flex; align-items: center; gap: 8px; }
+.score-input { width: 78px; text-align: right; font-variant-numeric: tabular-nums; }
+

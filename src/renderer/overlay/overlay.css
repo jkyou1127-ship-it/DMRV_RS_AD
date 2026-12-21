@@ -30,3 +30,18 @@ html, body { background: transparent; overflow: hidden; height: 100%; }
 .more { display: flex; flex-direction: column; gap: 6px; }
 .legal { font-size: 9px; color: var(--muted); opacity: .7; padding: 0 12px 6px; text-align: center; }
 .wide-sel { width: 100%; }
+/* 오버레이는 좁으니 결과 패널을 줄인다 */
+.body .result { padding: 12px 14px; gap: 10px; }
+.body .result-top .lv { width: 52px; height: 52px; }
+.body .result-top .lv b { font-size: 26px; }
+.body .result-name .n { font-size: 22px; }
+.body .result-rec { gap: 16px; flex-wrap: wrap; }
+.body .result-rec b { font-size: 18px; }
+.body .prow { grid-template-columns: 44px 1fr auto; }
+.body .prow .pnote { display: none; }
+.ptag { font-size: 10px; font-weight: 900; letter-spacing: 1.5px; color: var(--accent-2); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; padding: 22px 14px; align-items: center; }
+.keys div { display: contents; }
+.keys kbd { justify-self: end; background: var(--panel-2); border: 1px solid var(--line); color: var(--accent-2); padding: 2px 8px; font-size: 12px; font-family: inherit; font-weight: 700; }
+.keys span { color: var(--muted); font-size: 13px; }
+.hint { font-weight: 900; font-style: italic; letter-spacing: 2px; }

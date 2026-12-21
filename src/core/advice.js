@@ -32,13 +32,9 @@ function analyze(patterns, opts = {}) {
     for (const scale of ['NORMAL', 'SC']) {
       const sk = skills[`${b}:${scale}`];
       if (!sk || sk.comfort === null) continue;
-      const label = `${b}B ${scale === 'SC' ? 'SC' : 'NM~MX'}`;
-      tips.push({
-        level: 'info',
-        title: `${label}: 안정권 Lv.${sk.comfort} / 도전 상한 Lv.${sk.limit}`,
-        detail: `기록 ${sk.played}개 기준. Lv.${sk.comfort}~${sk.limit + 1} 위주로 치면 실력이 잘 붙습니다.`,
-        action: { type: 'random', filter: { buttons: [b], diffs: scale === 'SC' ? ['SC'] : ['NM', 'HD', 'MX'], levelMin: sk.comfort, levelMax: sk.limit + 1 } },
-      });
+      const label = `${b}B ${scale === 'SC' ? 'SC' : 'NM-MX'}`;
+      // 버튼별 실력 요약은 화면의 SKILL 표로 보여 준다 (skills 에 practice 범위를 붙임)
+      sk.practice = { buttons: [b], diffs: scale === 'SC' ? ['SC'] : ['NM', 'HD', 'MX'], levelMin: sk.comfort, levelMax: sk.limit + 1 };
 
       // 2) 약한 레벨 찾기: 이웃 레벨 평균보다 1%p 이상 낮은 레벨
       const st = sk.stats.filter((s) => s.count >= 3);
@@ -109,28 +105,31 @@ function analyze(patterns, opts = {}) {
     }
   }
 
-  // 7) DJ POWER TOP50 컷
+  // 7) DJ POWER TOP50 컷 (버튼별로 한 줄에)
+  const cuts = [];
+  let near = 0;
   for (const b of buttons) {
     const recs = records.filter((r) => r.button === b);
     const cut = topCutoff(recs, 50);
-    if (cut.size >= 50) {
-      const near = recs.filter((r) => Number.isFinite(r.djpower) && Number.isFinite(r.maxDjpower) && r.djpower < cut.cutoff && r.maxDjpower > cut.cutoff).length;
-      tips.push({
-        level: 'info',
-        title: `${b}B TOP50 합계 ${cut.sum} · 컷 ${round(cut.cutoff, 2)}`,
-        detail: `TOP50 밖이지만 점수를 올리면 컷을 넘을 수 있는 기록이 ${near}개 있습니다. 추천 탭의 "성과 올리기" 를 확인하세요.`,
-      });
-    }
+    if (cut.size < 50) continue;
+    cuts.push(`${b}B ${round(cut.cutoff, 2)}`);
+    near += recs.filter((r) => Number.isFinite(r.djpower) && Number.isFinite(r.maxDjpower) && r.djpower < cut.cutoff && r.maxDjpower > cut.cutoff).length;
   }
-
-  // 8) 최근 활동
-  const dated = records.map((r) => (r.updatedAt ? new Date(r.updatedAt) : null)).filter((d) => d && !Number.isNaN(d.getTime()));
-  if (dated.length) {
-    const recent = dated.filter((d) => now - d <= 14 * 86400000).length;
+  if (cuts.length) {
     tips.push({
       level: 'info',
-      title: `최근 2주간 갱신한 기록 ${recent}개`,
-      detail: recent === 0 ? '최근 갱신이 없습니다. 감을 되찾을 땐 안정권보다 1~2레벨 낮은 곡으로 워밍업하세요.' : '꾸준히 갱신 중입니다.',
+      title: `TOP50 컷  ${cuts.join('   ')}`,
+      detail: near ? `점수를 올리면 컷을 넘길 수 있는 기록이 ${near}개 있습니다. PICK UP의 "성과 올리기"에 모아 두었습니다.` : '컷 근처 기록이 없습니다.',
+    });
+  }
+
+  // 8) 최근 활동: 쉬었을 때만 말한다
+  const dated = records.map((r) => (r.updatedAt ? new Date(r.updatedAt) : null)).filter((d) => d && !Number.isNaN(d.getTime()));
+  if (dated.length && !dated.some((d) => now - d <= 14 * 86400000)) {
+    tips.push({
+      level: 'tip',
+      title: '2주 넘게 갱신한 기록이 없습니다',
+      detail: '감을 되찾을 땐 안정권보다 1~2레벨 낮은 곡으로 몸을 푸세요.',
     });
   }
 

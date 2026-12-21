@@ -1,7 +1,7 @@
 /* 인게임 오버레이 */
 (function () {
   'use strict';
-  const { h, patternCard, badge, recordText, guard, scoreForm } = window.UI;
+  const { h, patternRow, resultPanel, levelBox, guard, scoreForm } = window.UI;
   const api = window.api;
   const body = document.getElementById('o-body');
   const foot = document.getElementById('o-foot');
@@ -14,28 +14,22 @@
     const hk = (settings && settings.hotkeys) || {};
     const k = (s) => h('kbd', null, (s || '-').replace('CommandOrControl', 'Ctrl'));
     body.replaceChildren(
-      h('div', { class: 'hint' },
-        h('div', null, k(hk.capture), ' 결과 화면 기록'),
-        h('div', null, k(hk.random), ' 랜덤 선곡'),
-        h('div', null, k(hk.recommend), ' 다음 추천'),
-        h('div', null, k(hk.clickThrough), ' 클릭 통과 전환'),
-        h('div', null, k(hk.toggleOverlay), ' 오버레이 숨기기')
+      h('div', { class: 'keys' },
+        [[hk.capture, '결과 기록'], [hk.random, '랜덤'], [hk.recommend, '추천'], [hk.clickThrough, '클릭 통과'], [hk.toggleOverlay, '숨기기']]
+          .map(([key, label]) => h('div', null, k(key), h('span', null, label)))
       )
     );
   }
 
   function renderMain(p, res) {
     const showAdvice = !settings || settings.overlay.showAdvice;
-    const main = h('div', { class: 'card pattern pop' },
-      h('div', { class: 'row space' }, badge(p), p.category ? h('span', { class: 'tag' }, p.category) : h('span', { class: 'tag' }, res.type === 'random' ? '랜덤' : '선택')),
-      h('div', { class: 'big-name' }, p.name),
-      h('div', { class: 'muted small' }, p.composer, p.dlc ? ` · ${p.dlc}` : ''),
-      h('div', { class: `record ${p.record ? '' : 'none'}` }, recordText(p.record)),
-      p.reason ? h('div', { class: 'reason' }, p.reason) : null,
-      showAdvice && p.advice ? h('ul', { class: 'advice' }, p.advice.lines.map((l) => h('li', null, l))) : null,
-      scoreForm(p, (updated) => updated && render({ ...res, picks: [updated, ...res.picks.slice(1)] }), { upload: settings && settings.uploadByDefault })
-    );
-    return main;
+    const label = p.category || (res.type === 'random' ? 'RANDOM' : 'SELECT');
+    const panel = resultPanel(p, {
+      showAdvice,
+      extra: scoreForm(p, (updated) => updated && render({ ...res, picks: [updated, ...res.picks.slice(1)] }), { upload: settings && settings.uploadByDefault }),
+    });
+    panel.prepend(h('div', { class: 'ptag' }, label));
+    return panel;
   }
 
   function render(res) {
@@ -48,8 +42,8 @@
     }
     const [first, ...rest] = res.picks;
     body.replaceChildren(renderMain(first, res));
-    if (rest.length) body.append(h('div', { class: 'more' }, rest.map((p) => patternCard(p, { compact: true, showAdvice: false }))));
-    foot.textContent = res.type === 'random' ? `후보 ${res.candidateCount}개` : '';
+    if (rest.length) body.append(h('div', { class: 'list' }, rest.map((p) => patternRow(p, { note: '' }))));
+    foot.textContent = res.type === 'random' ? `${res.candidateCount}개 중에서` : '';
   }
 
   document.getElementById('o-random').addEventListener('click', () => guard(() => api.random({})));
@@ -64,7 +58,7 @@
     showing = true;
     foot.textContent = '';
     if (ev.state === 'working') {
-      body.replaceChildren(h('div', { class: 'hint' }, '결과 화면 인식 중...'));
+      body.replaceChildren(h('div', { class: 'hint' }, 'READING...'));
       return;
     }
     if (ev.state === 'error') {
@@ -76,12 +70,14 @@
       const p = ev.saved.pattern;
       const up = ev.uploaded ? (ev.saved.uploadError ? `V-Archive 업로드 실패: ${ev.saved.uploadError}` : 'V-Archive 업로드 완료') : '로컬에 저장';
       body.replaceChildren(
-        h('div', { class: 'card pattern pop' },
-          h('div', { class: 'row space' }, badge(p), h('span', { class: 'tag' }, ev.saved.newBest ? '최고 기록' : '저장됨')),
-          h('div', { class: 'big-name' }, p.name),
-          h('div', { class: 'record' }, `${r.score.toFixed(2)}%${r.maxCombo ? ' · MAX COMBO' : ''}`),
+        h('div', { class: 'result pop' },
+          h('div', { class: 'ptag' }, ev.saved.newBest ? 'NEW RECORD' : 'SAVED'),
+          h('div', { class: 'result-top' }, levelBox(p), h('div', { class: 'result-name' }, h('div', { class: 'n' }, p.name), h('div', { class: 'c' }, p.composer))),
+          h('div', { class: 'result-rec' },
+            h('div', null, h('span', { class: 'k' }, 'RATE'), h('b', null, `${r.score.toFixed(2)}%`)),
+            r.maxCombo ? h('div', null, h('span', { class: 'k' }, 'CLEAR'), h('b', { class: 'ok' }, 'MC')) : null),
           h('div', { class: `small ${ev.saved.uploadError ? 'reason' : 'muted'}` }, up),
-          h('div', { class: 'row gap actions' }, h('button', { class: 'btn small', onclick: () => confirmForm({ ...ev, state: 'confirm' }) }, '수정'))
+          h('div', { class: 'acts' }, h('button', { class: 'btn small', onclick: () => confirmForm({ ...ev, state: 'confirm' }) }, '고치기'))
         )
       );
       return;
@@ -121,10 +117,10 @@
       if (saved) captureView({ state: 'saved', parsed: { ...r, score: v, maxCombo: mc.checked }, saved, uploaded: up.checked });
     });
     body.replaceChildren(
-      h('div', { class: 'card col pop' },
-        h('div', { class: 'row space' }, h('b', null, '인식 결과 확인'), h('span', { class: 'muted small' }, r.confidence === 'high' ? '' : '확실하지 않음')),
+      h('div', { class: 'result col pop' },
+        h('div', { class: 'ptag' }, r.confidence === 'high' ? 'CHECK' : 'CHECK  잘 안 읽혔습니다'),
         songSel, patSel,
-        h('div', { class: 'row gap' }, score, h('label', { class: 'check' }, mc, 'MAX COMBO'), h('label', { class: 'check small muted' }, up, 'V-Archive')),
+        h('div', { class: 'score-form' }, score, h('label', { class: 'check' }, mc, 'MC'), h('label', { class: 'check muted' }, up, 'V-A')),
         h('div', { class: 'row gap' }, btn, h('button', { class: 'btn small', onclick: () => hint() }, '취소'))
       )
     );
