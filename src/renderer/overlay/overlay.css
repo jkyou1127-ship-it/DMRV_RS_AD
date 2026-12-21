@@ -1,0 +1,30 @@
+html, body { background: transparent; overflow: hidden; height: 100%; }
+.shell {
+  margin: 6px;
+  height: calc(100% - 12px);
+  display: flex;
+  flex-direction: column;
+  background: rgba(13, 15, 23, .88);
+  border: 1px solid rgba(79, 209, 255, .35);
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .5);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+}
+.bar { padding: 8px 10px 8px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.drag { -webkit-app-region: drag; }
+.nodrag { -webkit-app-region: no-drag; }
+.title { font-size: 12px; letter-spacing: 1px; color: var(--muted); }
+.title b { color: var(--accent); }
+.icon { background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 7px; cursor: pointer; font-size: 14px; }
+.icon:hover { border-color: var(--line); background: var(--panel-2); }
+.body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.body .card { background: rgba(22, 25, 39, .9); }
+.big-name { font-size: 22px; font-weight: 800; line-height: 1.2; word-break: keep-all; }
+.hint { color: var(--muted); text-align: center; padding: 26px 10px; line-height: 1.8; }
+.hint kbd { background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+.foot { padding: 6px 12px; border-top: 1px solid var(--line); }
+.locked .shell { border-color: rgba(255, 255, 255, .12); }
+.pop { animation: pop .25s ease-out; }
+@keyframes pop { from { transform: scale(.96); opacity: .4; } to { transform: none; opacity: 1; } }
+.more { display: flex; flex-direction: column; gap: 6px; }

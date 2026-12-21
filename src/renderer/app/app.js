@@ -1,0 +1,358 @@
+/* 데스크톱 앱 (아웃게임) */
+(function () {
+  'use strict';
+  const { h, patternCard, toast, guard, fmtDate, scoreForm } = window.UI;
+  const api = window.api;
+  const $ = (id) => document.getElementById(id);
+
+  let state = null;
+  let filter = null;
+  const recoButtons = new Set([4, 5, 6, 8]);
+  const adviceButtons = new Set([4, 5, 6, 8]);
+
+  // ---------- 탭 ----------
+  document.querySelectorAll('.nav').forEach((b) =>
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.nav').forEach((x) => x.classList.toggle('on', x === b));
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === `tab-${b.dataset.tab}`));
+      if (b.dataset.tab === 'recommend') loadReco();
+      if (b.dataset.tab === 'advice') loadAdvice();
+      if (b.dataset.tab === 'plays') loadPlays();
+    })
+  );
+
+  function toggleGroup(container, values, selected, onChange, label = (v) => v) {
+    container.replaceChildren(
+      ...values.map((v) => {
+        const btn = h('button', { class: selected.has(v) ? 'on' : '', dataset: { v } }, label(v));
+        btn.addEventListener('click', () => {
+          if (selected.has(v)) {
+            if (selected.size > 1) selected.delete(v);
+          } else selected.add(v);
+          btn.classList.toggle('on', selected.has(v));
+          onChange();
+        });
+        return btn;
+      })
+    );
+  }
+
+  // ---------- 공통 카드 액션 ----------
+  const cardActions = [
+    { label: '오버레이에 표시', primary: true, onclick: (p) => guard(() => api.showInOverlay(p.id)) },
+    {
+      label: '★',
+      title: '즐겨찾기',
+      onclick: async (p) => {
+        const on = await guard(() => api.toggleFavorite(p.songId));
+        if (on !== undefined) toast(on ? `${p.name} 즐겨찾기 추가` : `${p.name} 즐겨찾기 해제`);
+      },
+    },
+  ];
+
+  function emptyBox(msg) {
+    return h('div', { class: 'empty' }, msg);
+  }
+
+  // ---------- 랜덤 ----------
+  function readFilter() {
+    return {
+      ...filter,
+      levelMin: Number($('f-lmin').value) || 1,
+      levelMax: Number($('f-lmax').value) || 15,
+      playState: $('f-play').value,
+      scoreBelow: $('f-below').value === '' ? null : Number($('f-below').value),
+      weighting: $('f-weight').value,
+      count: Number($('f-count').value) || 1,
+      excludeRecent: Number($('f-recent').value) || 0,
+      onePerSong: $('f-onesong').checked,
+      query: $('f-query').value,
+    };
+  }
+
+  function renderFilter() {
+    const btnSet = new Set(filter.buttons);
+    const diffSet = new Set(filter.diffs);
+    const sync = () => {
+      filter.buttons = [...btnSet].sort();
+      filter.diffs = ['NM', 'HD', 'MX', 'SC'].filter((d) => diffSet.has(d));
+      onFilterChange();
+    };
+    toggleGroup($('f-buttons'), [4, 5, 6, 8], btnSet, sync, (v) => `${v}B`);
+    toggleGroup($('f-diffs'), ['NM', 'HD', 'MX', 'SC'], diffSet, sync);
+    $('f-lmin').value = filter.levelMin;
+    $('f-lmax').value = filter.levelMax;
+    $('f-play').value = filter.playState;
+    $('f-below').value = filter.scoreBelow ?? '';
+    $('f-weight').value = filter.weighting;
+    $('f-count').value = filter.count;
+    $('f-recent').value = filter.excludeRecent;
+    $('f-onesong').checked = filter.onePerSong;
+    $('f-query').value = filter.query || '';
+    $('f-lquick').replaceChildren(
+      ...[[1, 5], [6, 9], [10, 12], [13, 15], [1, 15]].map(([a, b]) =>
+        h('button', { class: 'btn', onclick: () => { $('f-lmin').value = a; $('f-lmax').value = b; onFilterChange(); } }, a === b ? `${a}` : `${a}~${b}`)
+      )
+    );
+  }
+
+  let saveTimer = null;
+  async function onFilterChange() {
+    filter = readFilter();
+    const n = await guard(() => api.countCandidates(filter));
+    if (n !== undefined) $('cand-count').textContent = `후보 ${n}개 패턴`;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => api.saveSettings({ filter }), 400);
+  }
+  ['f-lmin', 'f-lmax', 'f-play', 'f-below', 'f-weight', 'f-count', 'f-recent', 'f-onesong', 'f-query'].forEach((id) =>
+    $(id).addEventListener('input', onFilterChange)
+  );
+
+  $('btn-random').addEventListener('click', () => guard(() => api.random(readFilter())));
+
+  function renderPicks(res) {
+    const box = $('random-result');
+    if (!res.picks.length) {
+      box.replaceChildren(emptyBox(state && state.counts.songs === 0 ? '곡 DB가 없습니다. 설정에서 "곡 DB 갱신"을 눌러 주세요.' : '조건에 맞는 패턴이 없습니다. 필터를 넓혀 보세요.'));
+      return;
+    }
+    box.replaceChildren(...res.picks.map((p) => patternCard(p, { actions: cardActions })));
+  }
+
+  function renderHistory() {
+    const box = $('history');
+    const list = (state && state.history) || [];
+    box.replaceChildren(...(list.length ? list.slice(0, 12).map((p) => patternCard(p, { compact: true, showAdvice: false })) : [emptyBox('아직 뽑은 곡이 없습니다')]));
+  }
+
+  // ---------- 추천 ----------
+  async function loadReco() {
+    const box = $('reco');
+    const cats = await guard(() => api.recommend({ buttons: [...recoButtons] }));
+    if (!cats) return;
+    if (cats.every((c) => c.items.length === 0)) {
+      box.replaceChildren(emptyBox(state && state.counts.records ? '선택한 버튼에 추천할 패턴이 없습니다.' : 'V-Archive 기록을 불러오면 추천을 받을 수 있습니다 (설정 탭).'));
+      return;
+    }
+    box.replaceChildren(
+      ...cats.filter((c) => c.items.length).map((c) =>
+        h('div', { class: 'reco-cat' },
+          h('h2', null, c.title, h('small', null, c.desc)),
+          h('div', { class: 'grid' }, c.items.map((p) => patternCard(p, { actions: cardActions })))
+        )
+      )
+    );
+  }
+  $('btn-reco').addEventListener('click', loadReco);
+
+  // ---------- 어드바이스 ----------
+  async function loadAdvice() {
+    const res = await guard(() => api.advice({ buttons: [...adviceButtons] }));
+    if (!res) return;
+    const s = res.summary;
+    const stat = (v, label) => h('div', { class: 'stat' }, h('b', null, v ?? '-'), h('span', null, label));
+    $('advice-summary').replaceChildren(
+      stat(`${s.played}/${s.total}`, '플레이한 패턴'),
+      stat(s.avg !== undefined ? `${s.avg}%` : '-', '평균 점수'),
+      stat(s.maxCombo, 'MAX COMBO'),
+      stat(s.perfect, 'PERFECT'),
+      stat(s.unplayed, '미플레이 패턴')
+    );
+    $('advice-tips').replaceChildren(
+      ...res.tips.map((t) =>
+        h('div', { class: `card tip ${t.level}` },
+          h('div', { class: 'row space' },
+            h('div', { class: 't' }, t.title),
+            t.action ? h('button', { class: 'btn small', onclick: () => applyAction(t.action) }, '이 조건으로 랜덤') : null
+          ),
+          h('div', { class: 'd' }, t.detail)
+        )
+      )
+    );
+    const tables = [];
+    for (const [key, sk] of Object.entries(res.skills).sort()) {
+      if (!sk.stats.length) continue;
+      const [b, scale] = key.split(':');
+      tables.push(
+        h('div', { class: 'card' },
+          h('h2', null, `${b}B ${scale === 'SC' ? 'SC' : 'NM~MX'}`, h('span', { class: 'muted small' }, `  안정권 ${sk.comfort} · 상한 ${sk.limit}`)),
+          h('table', { class: 'lvtable' },
+            h('tr', null, h('th', null, 'Lv'), h('th', null, '개수'), h('th', null, '평균'), h('th', null, ''), h('th', null, 'MC'), h('th', null, 'P')),
+            sk.stats.map((r) =>
+              h('tr', { class: r.level === sk.comfort ? 'comfort' : r.level === sk.limit ? 'limit' : '' },
+                h('td', null, r.level),
+                h('td', null, r.count),
+                h('td', null, r.avg.toFixed(2)),
+                h('td', null, h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(0, (r.avg - 80) * 5)}%` }))),
+                h('td', null, `${Math.round(r.maxComboRate * 100)}%`),
+                h('td', null, r.perfect)
+              )
+            )
+          )
+        )
+      );
+    }
+    $('advice-levels').replaceChildren(...(tables.length ? tables : [emptyBox('기록이 없습니다')]));
+  }
+  $('btn-advice').addEventListener('click', loadAdvice);
+
+  function applyAction(action) {
+    if (action.type !== 'random') return;
+    filter = { ...filter, playState: 'all', weighting: 'uniform', diffs: ['NM', 'HD', 'MX', 'SC'], scoreBelow: null, query: '', ...action.filter };
+    renderFilter();
+    onFilterChange();
+    document.querySelector('.nav[data-tab=random]').click();
+    guard(() => api.random(filter));
+  }
+
+  // ---------- 검색 ----------
+  let searchTimer = null;
+  $('s-query').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runSearch, 200);
+  });
+  async function runSearch() {
+    const q = $('s-query').value;
+    const list = await guard(() => api.search(q));
+    if (!list) return;
+    const box = $('search-result');
+    if (!q.trim()) return box.replaceChildren();
+    box.replaceChildren(
+      ...(list.length
+        ? list.map((p) => {
+            const card = patternCard(p, { actions: cardActions });
+            card.append(scoreForm(p, () => runSearch(), { upload: state && state.settings.uploadByDefault }));
+            return card;
+          })
+        : [emptyBox('검색 결과가 없습니다')])
+    );
+  }
+
+  // ---------- 자체 기록 ----------
+  async function loadPlays() {
+    const plays = await guard(() => api.plays(300));
+    if (!plays || !state) return;
+    const c = state.counts;
+    const stat = (v, label) => h('div', { class: 'stat' }, h('b', null, v), h('span', null, label));
+    $('plays-summary').replaceChildren(stat(c.plays, '플레이 로그'), stat(c.local, '자체 기록 패턴'), stat(c.varchive, 'V-Archive 기록'), stat(c.records, '합친 기록'));
+    const D = window.UI.DIFF_NAME;
+    $('plays-table').replaceChildren(
+      h('tr', null, h('th', null, '곡'), h('th', null, '패턴'), h('th', null, '점수'), h('th', null, 'MC'), h('th', null, '날짜')),
+      ...(plays.length
+        ? plays.map((x) => h('tr', null, h('td', null, x.name), h('td', null, `${x.button}B ${D[x.diff]} ${x.level}`), h('td', null, x.score.toFixed(2)), h('td', null, x.maxCombo ? '✔' : ''), h('td', null, fmtDate(x.at))))
+        : [h('tr', null, h('td', { colspan: 5, class: 'muted' }, '아직 입력한 기록이 없습니다. 오버레이나 검색 탭에서 점수를 입력하세요.'))])
+    );
+  }
+  $('btn-export').addEventListener('click', () => guard(() => api.exportLocal(), (f) => (f ? `저장했습니다: ${f}` : '취소했습니다')));
+  $('btn-import').addEventListener('click', async () => {
+    const r = await guard(() => api.importLocal(), (x) => (x ? `가져왔습니다 (패턴 ${x.best}개, 로그 ${x.plays}개)` : '취소했습니다'));
+    if (r) loadPlays();
+  });
+
+  // ---------- 설정 ----------
+  function renderSettings() {
+    const s = state.settings;
+    $('set-nick').value = s.nickname || '';
+    $('set-userno').value = s.userNo || '';
+    $('sync-info').textContent = `곡 DB: ${state.counts.songs}곡 / ${state.counts.patterns}패턴 (갱신 ${fmtDate(state.meta.songsUpdatedAt)}) · 기록: ${state.counts.records}개 (갱신 ${fmtDate(state.meta.recordsUpdatedAt)})` +
+      (state.meta.recordErrors && state.meta.recordErrors.length ? ` · 실패: ${state.meta.recordErrors.map((e) => `${e.button}B`).join(', ')}` : '');
+    $('token-info').textContent = state.hasToken ? `토큰 저장됨${state.tokenEncrypted ? ' (암호화)' : ' (OS 암호화 불가 · 평문 저장)'}` : '토큰 없음';
+
+    const owned = s.ownedDlcs;
+    $('dlc-all').checked = owned === null;
+    $('dlc-list').replaceChildren(
+      ...state.dlcs.map((d) =>
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', checked: owned === null || owned.includes(d.code), disabled: owned === null, dataset: { code: d.code }, onchange: saveDlcs }),
+          `${d.name} (${d.count})`)
+      )
+    );
+    if (!state.dlcs.length) $('dlc-list').append(h('span', { class: 'muted small' }, '곡 DB를 먼저 불러오세요'));
+
+    $('set-opacity').value = s.overlay.opacity;
+    $('set-click').checked = s.overlay.clickThrough;
+    $('set-adv').checked = s.overlay.showAdvice;
+    $('set-autosync').checked = s.autoSyncOnStart;
+    $('set-upload').checked = !!s.uploadByDefault;
+
+    const names = { toggleOverlay: '오버레이 표시/숨김', random: '랜덤 선곡', recommend: '다음 추천', clickThrough: '클릭 통과 전환' };
+    $('hotkeys').replaceChildren(
+      ...Object.entries(names).flatMap(([k, label]) => [h('span', null, label), h('input', { type: 'text', value: s.hotkeys[k] || '', dataset: { hk: k } })])
+    );
+    $('hk-random').textContent = s.hotkeys.random ? `게임 중에는 ${s.hotkeys.random.replace('CommandOrControl', 'Ctrl')}` : '';
+  }
+
+  function saveDlcs() {
+    const all = $('dlc-all').checked;
+    const codes = [...document.querySelectorAll('#dlc-list input:checked')].map((i) => i.dataset.code);
+    guard(() => api.saveSettings({ ownedDlcs: all ? null : codes }));
+  }
+  $('dlc-all').addEventListener('change', saveDlcs);
+
+  $('btn-sync-records').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    await guard(() => api.syncRecords($('set-nick').value), (r) => `기록 ${r.records}개를 불러왔습니다` + (r.errors.length ? ` (${r.errors.length}개 버튼 실패)` : ''));
+    e.target.disabled = false;
+  });
+  $('btn-sync-songs').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    await guard(() => api.syncSongs(), (r) => `곡 ${r.songs}개 / 패턴 ${r.patterns}개`);
+    e.target.disabled = false;
+  });
+  $('btn-open-va').addEventListener('click', () => guard(() => api.openVArchive($('set-nick').value)));
+  $('btn-save-account').addEventListener('click', async () => {
+    await guard(() => api.saveSettings({ userNo: $('set-userno').value.trim() }));
+    if ($('set-token').value) await guard(() => api.setToken($('set-token').value), '계정 정보를 저장했습니다');
+    $('set-token').value = '';
+    refresh();
+  });
+  $('btn-clear-token').addEventListener('click', async () => {
+    await guard(() => api.setToken(''), '토큰을 삭제했습니다');
+    refresh();
+  });
+  const saveOverlay = () =>
+    guard(() => api.saveSettings({ overlay: { opacity: Number($('set-opacity').value), clickThrough: $('set-click').checked, showAdvice: $('set-adv').checked } }));
+  ['set-opacity', 'set-click', 'set-adv'].forEach((id) => $(id).addEventListener('change', saveOverlay));
+  $('set-upload').addEventListener('change', () => guard(() => api.saveSettings({ uploadByDefault: $('set-upload').checked })));
+  $('set-autosync').addEventListener('change', () => guard(() => api.saveSettings({ autoSyncOnStart: $('set-autosync').checked })));
+  $('btn-save-hk').addEventListener('click', async () => {
+    const hotkeys = {};
+    document.querySelectorAll('[data-hk]').forEach((i) => (hotkeys[i.dataset.hk] = i.value.trim()));
+    const r = await guard(() => api.saveSettings({ hotkeys }));
+    if (r) toast(r.failedHotkeys.length ? `등록 실패: ${r.failedHotkeys.join(', ')}` : '단축키를 저장했습니다', r.failedHotkeys.length ? 'err' : 'ok');
+  });
+
+  $('btn-overlay').addEventListener('click', () => guard(() => api.overlay_toggle()));
+
+  // ---------- 상태 ----------
+  async function refresh() {
+    state = await guard(() => api.state());
+    if (!state) return;
+    if (!filter) {
+      filter = { ...state.settings.filter };
+      renderFilter();
+    }
+    onFilterChange();
+    renderSettings();
+    renderHistory();
+    $('status').innerHTML = '';
+    $('status').append(
+      h('div', null, state.settings.nickname ? `👤 ${state.settings.nickname}` : '👤 닉네임 미설정'),
+      h('div', null, `곡 ${state.counts.songs} · 기록 ${state.counts.records}`),
+      h('div', null, `자체 ${state.counts.local} · V-Archive ${state.counts.varchive}`)
+    );
+    if (state.counts.songs === 0) $('random-result').replaceChildren(emptyBox('곡 DB가 없습니다. 설정 탭에서 "곡 DB 갱신"을 눌러 주세요 (자동 동기화가 켜져 있으면 잠시 후 채워집니다).'));
+  }
+
+  toggleGroup($('r-buttons'), [4, 5, 6, 8], recoButtons, loadReco, (v) => `${v}B`);
+  toggleGroup($('a-buttons'), [4, 5, 6, 8], adviceButtons, loadAdvice, (v) => `${v}B`);
+
+  api.on('pick', (res) => {
+    renderPicks(res);
+    refresh();
+  });
+  api.on('state-changed', refresh);
+  api.on('toast', (m) => toast(m, 'err'));
+
+  refresh();
+})();

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+  <title>ADVICEMAX 오버레이</title>
+  <link rel="stylesheet" href="../shared/base.css" />
+  <link rel="stylesheet" href="overlay.css" />
+</head>
+<body>
+  <div class="shell">
+    <div class="bar drag">
+      <span class="title">ADVICE<b>MAX</b></span>
+      <div class="row gap nodrag">
+        <button class="icon" id="o-random" title="랜덤 선곡">🎲</button>
+        <button class="icon" id="o-reco" title="다음 추천">✨</button>
+        <button class="icon" id="o-main" title="앱 열기">▣</button>
+        <button class="icon" id="o-hide" title="숨기기">✕</button>
+      </div>
+    </div>
+    <div id="o-body" class="body"></div>
+    <div class="foot small muted" id="o-foot"></div>
+  </div>
+  <script src="../shared/ui.js"></script>
+  <script src="overlay.js"></script>
+</body>
+</html>
