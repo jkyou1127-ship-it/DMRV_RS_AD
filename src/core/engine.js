@@ -6,6 +6,7 @@ const { randomSelect, filterCandidates, DEFAULT_FILTER } = require('./random');
 const { recommend } = require('./recommend');
 const { analyze, patternAdvice } = require('./advice');
 const { skillMap } = require('./analysis');
+const { parseResultText } = require('./ocr-parse');
 
 const HISTORY_MAX = 200;
 const PLAYS_MAX = 5000;
@@ -21,8 +22,12 @@ const DEFAULT_SETTINGS = Object.freeze({
     random: 'CommandOrControl+Alt+R',
     recommend: 'CommandOrControl+Alt+N',
     clickThrough: 'CommandOrControl+Alt+L',
+    capture: 'Insert', // 결과 화면 캡처 → 기록 저장 (V-Archive 클라이언트와 같은 키)
   },
+  capture: { autoSave: true }, // 인식이 확실하면 확인 없이 저장
   autoSyncOnStart: true,
+  theme: 'respect', // 기본 테마 id 또는 'custom'
+  customTheme: null, // 불러온 테마 파일 { name, vars }
   uploadByDefault: false, // 점수 저장 시 V-Archive 에도 등록
 });
 
@@ -246,6 +251,15 @@ class Engine {
     const r = await this.recordPlay({ patternId, score, maxCombo, upload: true, token });
     if (r.uploadError) throw new Error(r.uploadError);
     return r.uploaded;
+  }
+
+  /** 결과 화면 OCR 텍스트 해석 */
+  parseCapture(text, hintPatternId) {
+    const r = parseResultText(text, { songs: this.songs, patterns: this.patterns }, { hintPatternId });
+    const options = r.songId !== null
+      ? this.view.filter((p) => p.songId === r.songId).map((p) => ({ id: p.id, button: p.button, diff: p.diff, level: p.level }))
+      : [];
+    return { ...r, options, rawText: String(text || '').slice(0, 2000), pattern: r.patternId ? this.getPattern(r.patternId) : null };
   }
 
   plays(limit = 100) {

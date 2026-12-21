@@ -48,7 +48,7 @@
       'div',
       { class: `card pattern ${opts.compact ? 'compact' : ''}`, dataset: { id: p.id } },
       h('div', { class: 'row space' }, badge(p), p.category ? h('span', { class: 'tag' }, p.category) : null),
-      h('div', { class: 'song-name', title: p.name }, p.favorite ? '★ ' : '', p.name),
+      h('div', { class: 'song-name', title: p.name }, p.name),
       h('div', { class: 'muted small' }, p.composer, p.dlc ? ` · ${p.dlc}` : ''),
       h('div', { class: `record ${p.record ? '' : 'none'}` }, recordText(p.record)),
       p.reason ? h('div', { class: 'reason' }, p.reason) : null,
@@ -101,7 +101,7 @@
       const r = await guard(() => window.api.recordPlay({ patternId: p.id, score: v, maxCombo: mc.checked, upload: up.checked }));
       btn.disabled = false;
       if (!r) return;
-      const msg = (r.newBest ? '🎉 최고 기록 갱신! ' : '기록 저장됨. ') + (up.checked ? (r.uploadError ? `V-Archive 등록 실패: ${r.uploadError}` : 'V-Archive 등록 완료') : '');
+      const msg = (r.newBest ? '최고 기록 갱신. ' : '저장했습니다. ') + (up.checked ? (r.uploadError ? `V-Archive 업로드 실패: ${r.uploadError}` : 'V-Archive에도 올렸습니다') : '');
       toast(msg, r.uploadError ? 'err' : 'ok');
       score.value = '';
       mc.checked = false;

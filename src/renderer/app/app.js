@@ -41,9 +41,8 @@
   const cardActions = [
     { label: '오버레이에 표시', primary: true, onclick: (p) => guard(() => api.showInOverlay(p.id)) },
     {
-      label: '★',
-      title: '즐겨찾기',
-      onclick: async (p) => {
+      label: '즐겨찾기',
+            onclick: async (p) => {
         const on = await guard(() => api.toggleFavorite(p.songId));
         if (on !== undefined) toast(on ? `${p.name} 즐겨찾기 추가` : `${p.name} 즐겨찾기 해제`);
       },
@@ -163,7 +162,7 @@
         h('div', { class: `card tip ${t.level}` },
           h('div', { class: 'row space' },
             h('div', { class: 't' }, t.title),
-            t.action ? h('button', { class: 'btn small', onclick: () => applyAction(t.action) }, '이 조건으로 랜덤') : null
+            t.action ? h('button', { class: 'btn small', onclick: () => applyAction(t.action) }, '이 조건으로 뽑기') : null
           ),
           h('div', { class: 'd' }, t.detail)
         )
@@ -274,13 +273,42 @@
     $('set-adv').checked = s.overlay.showAdvice;
     $('set-autosync').checked = s.autoSyncOnStart;
     $('set-upload').checked = !!s.uploadByDefault;
+    $('set-cap-auto').checked = !!(s.capture && s.capture.autoSave);
 
-    const names = { toggleOverlay: '오버레이 표시/숨김', random: '랜덤 선곡', recommend: '다음 추천', clickThrough: '클릭 통과 전환' };
+    const names = { capture: '결과 화면 기록', toggleOverlay: '오버레이 표시/숨김', random: '랜덤 선곡', recommend: '다음 추천', clickThrough: '클릭 통과 전환' };
     $('hotkeys').replaceChildren(
       ...Object.entries(names).flatMap(([k, label]) => [h('span', null, label), h('input', { type: 'text', value: s.hotkeys[k] || '', dataset: { hk: k } })])
     );
     $('hk-random').textContent = s.hotkeys.random ? `게임 중에는 ${s.hotkeys.random.replace('CommandOrControl', 'Ctrl')}` : '';
   }
+
+  function renderThemes() {
+    const s = state.settings;
+    const opts = Object.entries(window.Themes.BUILTIN).map(([id, t]) => h('option', { value: id }, t.name));
+    if (s.customTheme) opts.push(h('option', { value: 'custom' }, `${s.customTheme.name} (불러온 테마)`));
+    $('set-theme').replaceChildren(...opts);
+    $('set-theme').value = s.theme === 'custom' && !s.customTheme ? 'respect' : s.theme || 'respect';
+    window.Themes.apply(s);
+  }
+  $('set-theme').addEventListener('change', () => guard(() => api.saveSettings({ theme: $('set-theme').value })));
+  $('btn-theme-import').addEventListener('click', () => $('theme-file').click());
+  $('theme-file').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    await guard(async () => {
+      const theme = window.Themes.sanitize(JSON.parse(await f.text()));
+      await api.saveSettings({ theme: 'custom', customTheme: theme });
+      return theme;
+    }, (t) => `테마 "${t.name}" 적용`);
+  });
+  $('btn-theme-export').addEventListener('click', () => {
+    const t = window.Themes.resolve(state.settings);
+    const blob = new Blob([JSON.stringify({ name: t.name, vars: t.vars }, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: 'advicemax-theme.json' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
 
   function saveDlcs() {
     const all = $('dlc-all').checked;
@@ -313,6 +341,8 @@
   const saveOverlay = () =>
     guard(() => api.saveSettings({ overlay: { opacity: Number($('set-opacity').value), clickThrough: $('set-click').checked, showAdvice: $('set-adv').checked } }));
   ['set-opacity', 'set-click', 'set-adv'].forEach((id) => $(id).addEventListener('change', saveOverlay));
+  $('set-cap-auto').addEventListener('change', () => guard(() => api.saveSettings({ capture: { autoSave: $('set-cap-auto').checked } })));
+  $('btn-capture-test').addEventListener('click', () => guard(() => api.capture()));
   $('set-upload').addEventListener('change', () => guard(() => api.saveSettings({ uploadByDefault: $('set-upload').checked })));
   $('set-autosync').addEventListener('change', () => guard(() => api.saveSettings({ autoSyncOnStart: $('set-autosync').checked })));
   $('btn-save-hk').addEventListener('click', async () => {
@@ -334,10 +364,11 @@
     }
     onFilterChange();
     renderSettings();
+    renderThemes();
     renderHistory();
     $('status').innerHTML = '';
     $('status').append(
-      h('div', null, state.settings.nickname ? `👤 ${state.settings.nickname}` : '👤 닉네임 미설정'),
+      h('div', null, state.settings.nickname ? state.settings.nickname : 'V-Archive 미연결'),
       h('div', null, `곡 ${state.counts.songs} · 기록 ${state.counts.records}`),
       h('div', null, `자체 ${state.counts.local} · V-Archive ${state.counts.varchive}`)
     );

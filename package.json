@@ -21,11 +21,21 @@
       "src/**/*",
       "package.json"
     ],
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/@tesseract.js-data/**"
+    ],
     "win": {
       "target": [
         "nsis",
         "portable"
       ]
     }
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/kor": "^1.0.0",
+    "tesseract.js": "^7.0.0"
   }
 }

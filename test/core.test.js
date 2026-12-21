@@ -286,3 +286,63 @@ test('자체 기록과 V-Archive 기록 합치기 · 업로드 실패해도 로�
   assert.equal(e3.getPattern(played.id).record.score, 99.9);
   assert.throws(() => e3.importLocal({ foo: 1 }), /기록 파일이 아닙니다/);
 });
+
+const { parseResultText, parseRate, parseButton, parseDiff } = require('../src/core/ocr-parse');
+
+test('결과 화면 OCR 해석', () => {
+  const { songs, patterns } = normalizeSongs([
+    { title: 0, name: '비상 ~Stay With Me~', composer: 'Mycin.T', dlcCode: 'R', dlc: 'RESPECT', patterns: { '4B': { NM: { level: 4 }, SC: { level: 5 } }, '6B': { HD: { level: 10 } } } },
+    { title: 8, name: 'BlackCat', composer: 'Bexter', dlcCode: 'R', dlc: 'RESPECT', patterns: { '5B': { SC: { level: 7 } } } },
+    { title: 9, name: 'Black Swan', composer: 'x', dlcCode: 'R', dlc: 'RESPECT', patterns: { '5B': { SC: { level: 9 } } } },
+  ]);
+  const db = { songs, patterns };
+  const text = 'RESULT\nBlackCat\nBexter\n5B  SC  Lv.7\n99.37 %\nMAX 100% 812\nMAX 90% 12\nBREAK 0\nMAX COMBO 1024\nSCORE 312,456';
+  const r = parseResultText(text, db);
+  assert.equal(r.patternId, '8:5:SC');
+  assert.equal(r.score, 99.37);
+  assert.equal(r.maxCombo, true);
+  assert.equal(r.confidence, 'high');
+
+  // 한글 곡명 · BREAK 있음 · OCR 잡음
+  const r2 = parseResultText('비상 ~Stay With Me~\nMycin.T\n4B NORMAL\n96,52%\nBREAK 3', db);
+  assert.equal(r2.patternId, '0:4:NM');
+  assert.equal(r2.score, 96.52);
+  assert.equal(r2.maxCombo, false);
+
+  // 곡명이 흐릿하면 low, 힌트(오버레이에 띄운 곡)로 보정
+  const blurry = 'Blak Ca\n5B SC\n98.10%\nBREAK 1';
+  assert.equal(parseResultText(blurry, db).confidence, 'low');
+  const r3 = parseResultText(blurry, db, { hintPatternId: '8:5:SC' });
+  assert.equal(r3.patternId, '8:5:SC');
+
+  // 버튼/난이도 못 읽으면 패턴 없음 → low
+  const r4 = parseResultText('BlackCat\n99.00%', db);
+  assert.equal(r4.patternId, null);
+  assert.equal(r4.confidence, 'low');
+  assert.equal(r4.songId, 8);
+
+  // 화면에 다른 버튼 글자가 섞여도 "6B MAXIMUM" 줄을 우선
+  const noisy = parseResultText('버튼 48 5B 6B 88\n  BlackCat\nBexter\n5B SC\n99.37%\nBREAK 0', db);
+  assert.equal(noisy.patternId, '8:5:SC');
+  assert.equal(noisy.confidence, 'high');
+  const sub = parseResultText('xx Black Swan\n5B SC\n90.00%', db);
+  assert.equal(sub.name, 'Black Swan');
+
+  assert.equal(parseRate('MAX 100% 500\nMAX 90% 3\n 97.05%'), 97.05);
+  assert.equal(parseButton('8 BUTTONS'), 8);
+  assert.equal(parseButton('SCORE 4567'), null);
+  assert.equal(parseDiff('MAX 100%\nMAXIMUM'), 'MX');
+  assert.equal(parseDiff('SCORE 1234'), null);
+});
+
+test('엔진: 캡처 해석은 저장 후보 패턴을 함께 준다', async () => {
+  const e = new Engine({ client: fakeClient(), storage: memoryStorage() });
+  e.load();
+  await e.syncSongs();
+  const r = e.parseCapture('메뉴 Song 12\n4B HARD\n97.50%\nBREAK 2');
+  assert.equal(r.confidence, 'high');
+  assert.equal(r.patternId, '12:4:HD');
+  assert.equal(r.pattern.name, 'Song 12');
+  assert.ok(r.options.length >= 12);
+  assert.equal(e.settings.hotkeys.capture, 'Insert');
+});

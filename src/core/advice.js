@@ -36,7 +36,7 @@ function analyze(patterns, opts = {}) {
       tips.push({
         level: 'info',
         title: `${label}: 안정권 Lv.${sk.comfort} / 도전 상한 Lv.${sk.limit}`,
-        detail: `기록 ${sk.played}개 기준. Lv.${sk.comfort}~${sk.limit + 1} 구간이 실력이 가장 빨리 느는 구간입니다.`,
+        detail: `기록 ${sk.played}개 기준. Lv.${sk.comfort}~${sk.limit + 1} 위주로 치면 실력이 잘 붙습니다.`,
         action: { type: 'random', filter: { buttons: [b], diffs: scale === 'SC' ? ['SC'] : ['NM', 'HD', 'MX'], levelMin: sk.comfort, levelMax: sk.limit + 1 } },
       });
 
@@ -53,7 +53,7 @@ function analyze(patterns, opts = {}) {
           tips.push({
             level: 'warn',
             title: `${label} Lv.${cur.level} 이 상대적으로 약합니다`,
-            detail: `Lv.${cur.level} 평균 ${cur.avg}% (주변 레벨 평균 ${round(expect, 2)}%). 특정 패턴 유형(롱노트, 트릴, 사이드 등)이 약점일 수 있으니 이 레벨의 낮은 기록부터 다시 쳐 보세요.`,
+            detail: `Lv.${cur.level} 평균 ${cur.avg}% (주변 레벨 평균 ${round(expect, 2)}%). 낮은 기록부터 다시 쳐 보세요.`,
             action: { type: 'random', filter: { buttons: [b], diffs: scale === 'SC' ? ['SC'] : ['NM', 'HD', 'MX'], levelMin: cur.level, levelMax: cur.level, playState: 'played', weighting: 'lowScore' } },
           });
         }
@@ -65,7 +65,7 @@ function analyze(patterns, opts = {}) {
         tips.push({
           level: 'warn',
           title: `${label} 안정권(Lv.${sk.comfort})의 맥스 콤보 비율이 ${Math.round(comfortStat.maxComboRate * 100)}% 입니다`,
-          detail: '점수는 나오는데 콤보가 끊기는 편입니다. 배속을 0.25~0.5 낮추거나, 끊기는 구간을 프리스타일로 연습해 보세요.',
+          detail: '점수에 비해 콤보가 자주 끊깁니다. 배속을 조금 낮추거나 끊기는 구간을 프리스타일로 연습해 보세요.',
           action: { type: 'random', filter: { buttons: [b], levelMin: sk.comfort, levelMax: sk.comfort, playState: 'notMaxCombo', diffs: scale === 'SC' ? ['SC'] : ['NM', 'HD', 'MX'] } },
         });
       }
@@ -78,7 +78,7 @@ function analyze(patterns, opts = {}) {
     tips.push({
       level: 'tip',
       title: `기록의 ${Math.round((plateau.length / records.length) * 100)}% 가 97~99% 구간에 몰려 있습니다`,
-      detail: '정확도 정체 구간입니다. 게임 설정의 판정 싱크(오프셋)를 다시 맞추고, 쉬운 곡에서 MAX 100% 비율을 확인해 보세요.',
+      detail: '판정 싱크를 다시 맞춰 보세요. 쉬운 곡에서 MAX 100% 비율을 보면 판정이 빠른지 느린지 알 수 있습니다.',
     });
   }
 
@@ -91,7 +91,7 @@ function analyze(patterns, opts = {}) {
     tips.push({
       level: 'tip',
       title: '쉬운 패턴 위주로 플레이하고 있습니다',
-      detail: '기록의 대부분이 안정권보다 3레벨 이상 낮습니다. 추천 탭의 "한 단계 도전" 을 섞어 보세요.',
+      detail: '대부분 안정권보다 3레벨 이상 낮은 곡입니다. 추천의 "한 단계 도전"도 섞어 보세요.',
     });
   }
 
@@ -103,7 +103,7 @@ function analyze(patterns, opts = {}) {
       tips.push({
         level: 'tip',
         title: `${x.b}B 기록이 적습니다 (${x.n}개)`,
-        detail: `${x.b}B 는 손 배치 감각이 달라서 가끔 섞어 주면 다른 버튼 실력에도 도움이 됩니다.`,
+        detail: `가끔 섞어 치면 다른 버튼에도 도움이 됩니다.`,
         action: { type: 'random', filter: { buttons: [x.b], levelMin: 1, levelMax: 8, playState: 'unplayed' } },
       });
     }
@@ -162,25 +162,25 @@ function patternAdvice(pattern, skills) {
     lines.push('이 버튼/난이도의 기록이 없어 실력 비교는 생략합니다.');
   } else {
     const diff = pattern.level - sk.comfort;
-    if (diff >= 2 && rec && rec.score >= 97) lines.push(`안정권보다 ${diff}레벨 높지만 이미 잘 치는 패턴 · 강점 곡`);
-    else if (diff >= 2) lines.push(`안정권(Lv.${sk.comfort})보다 ${diff}레벨 높음 · 클리어와 패턴 파악이 우선`);
-    else if (diff === 1) lines.push(`안정권 +1 · 실력이 가장 잘 느는 난이도`);
-    else if (diff >= -1) lines.push('안정권 · 정확도와 콤보를 노려볼 만함');
-    else lines.push('쉬운 패턴 · 판정 감 잡기 / 퍼펙트 노리기');
-    if (pattern.level > sk.limit + 1 && !(rec && rec.score >= 97)) lines.push('도전 상한을 넘는 패턴 · 배속을 조금 낮춰 보세요');
+    if (diff >= 2 && rec && rec.score >= 97) lines.push(`안정권 +${diff} · 이미 잘 치는 곡`);
+    else if (diff >= 2) lines.push(`안정권(Lv.${sk.comfort})보다 ${diff}레벨 높음 · 클리어 우선`);
+    else if (diff === 1) lines.push('안정권 +1');
+    else if (diff >= -1) lines.push('안정권');
+    else lines.push('쉬운 패턴 · 퍼펙트 노리기');
+    if (pattern.level > sk.limit + 1 && !(rec && rec.score >= 97)) lines.push('도전 상한 초과');
   }
 
   if (rec) {
     if (rec.score >= 100) {
-      lines.push('이미 퍼펙트! 다른 곡도 쳐 보세요');
+      lines.push('퍼펙트 달성');
     } else {
       const steps = [90, 95, 97, 98, 99, 99.5, 100];
       target = steps.find((s) => s > rec.score) ?? 100;
       lines.push(`현재 ${rec.score}%${rec.maxCombo ? ' · MAX COMBO' : ''} → 목표 ${target}%`);
-      if (!rec.maxCombo && rec.score >= 97) lines.push('점수는 충분 · 이번엔 맥스 콤보를 노려보세요');
+      if (!rec.maxCombo && rec.score >= 97) lines.push('이번엔 맥스 콤보 노려보기');
     }
   } else {
-    lines.push('첫 플레이 · 일단 끝까지 살아남기');
+    lines.push('첫 플레이');
   }
   return { lines, target, scale: scaleOf(pattern.diff) };
 }

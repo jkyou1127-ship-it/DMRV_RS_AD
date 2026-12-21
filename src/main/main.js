@@ -2,15 +2,18 @@
 
 const path = require('path');
 const fs = require('fs');
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, safeStorage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, safeStorage, dialog, net } = require('electron');
 const { Engine } = require('../core/engine');
 const { createClient } = require('../core/varchive');
 const { createFileStorage, createSecretStore } = require('./storage');
+const capture = require('./capture');
 
 let engine;
 let secrets;
 let mainWin = null;
 let overlayWin = null;
+let lastShownId = null; // 오버레이에 마지막으로 띄운 패턴 (캡처 인식 힌트)
+let capturing = false;
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, 'preload.js');
@@ -70,6 +73,7 @@ function applyOverlaySettings() {
 }
 
 function send(channel, payload) {
+  if (channel === 'pick' && payload && payload.picks && payload.picks[0]) lastShownId = payload.picks[0].id;
   for (const w of [mainWin, overlayWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
 }
 
@@ -92,6 +96,38 @@ function doRandom(filter) {
   return res;
 }
 
+/** 결과 화면 캡처 → 인식 → (확실하면) 저장 · V-Archive 업로드. 캡처 파일은 인식 직후 삭제 */
+async function doCapture() {
+  if (capturing) return;
+  capturing = true;
+  const wasVisible = overlayWin && overlayWin.isVisible();
+  try {
+    // 오버레이가 결과 화면을 가리지 않게 잠깐 숨긴다
+    if (wasVisible) overlayWin.hide();
+    await new Promise((r) => setTimeout(r, 120));
+    const text = await capture.captureAndRecognize(app.getPath('userData'), {
+      onCaptured: () => {
+        showOverlay();
+        send('capture', { state: 'working' });
+      },
+    });
+    const parsed = engine.parseCapture(text, lastShownId);
+    const canUpload = !!(engine.settings.uploadByDefault && secrets.get() && engine.settings.userNo);
+    if (parsed.confidence === 'high' && engine.settings.capture.autoSave) {
+      const saved = await engine.recordPlay({ patternId: parsed.patternId, score: parsed.score, maxCombo: parsed.maxCombo, upload: canUpload, token: canUpload ? secrets.get() : null });
+      send('capture', { state: 'saved', parsed, saved, uploaded: canUpload });
+      send('state-changed');
+    } else {
+      send('capture', { state: 'confirm', parsed, upload: canUpload });
+    }
+  } catch (err) {
+    showOverlay();
+    send('capture', { state: 'error', message: err.message || String(err) });
+  } finally {
+    capturing = false;
+  }
+}
+
 function registerHotkeys() {
   globalShortcut.unregisterAll();
   const hk = engine.settings.hotkeys || {};
@@ -106,6 +142,7 @@ function registerHotkeys() {
       const pick = engine.nextRecommendation();
       send('pick', { type: 'recommend', picks: pick ? [pick] : [], candidateCount: pick ? 1 : 0 });
     },
+    capture: () => doCapture(),
     clickThrough: () => {
       engine.saveSettings({ overlay: { clickThrough: !engine.settings.overlay.clickThrough } });
       applyOverlaySettings();
@@ -197,6 +234,7 @@ function registerIpc() {
     send('state-changed');
     return r;
   });
+  handle('capture', () => doCapture());
   handle('showInOverlay', (patternId) => {
     const p = engine.getPattern(patternId);
     if (!p) throw new Error('패턴을 찾을 수 없습니다');
@@ -222,7 +260,8 @@ app.whenReady().then(async () => {
   const dataDir = process.env.ADVICEMAX_DATA_DIR || path.join(app.getPath('userData'), 'data');
   const storage = createFileStorage(dataDir);
   secrets = createSecretStore(dataDir, safeStorage);
-  engine = new Engine({ client: createClient(), storage });
+  // Chromium 네트워크(시스템 프록시·인증서 사용)로 요청한다
+  engine = new Engine({ client: createClient({ fetchImpl: (url, init) => net.fetch(url, init) }), storage });
   engine.load();
 
   registerIpc();
@@ -247,5 +286,8 @@ function isOlderThan(iso, hours) {
   return Date.now() - new Date(iso).getTime() > hours * 3600000;
 }
 
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  capture.shutdown();
+});
 app.on('window-all-closed', () => app.quit());
