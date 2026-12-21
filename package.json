@@ -1,7 +1,7 @@
 {
   "name": "advicemax",
   "productName": "ADVICEMAX",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DJMAX RESPECT V 랜덤 선곡 · 곡 추천 · 어드바이스 (인게임 오버레이 + 데스크톱 앱, V-Archive 연동)",
   "main": "src/main/main.js",
   "license": "MIT",
