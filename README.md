@@ -30,7 +30,29 @@ DJMAX RESPECT V 용 선곡 도우미입니다. **V-Archive** 기록을 가져와
 
 **게임은 "전체 창(테두리 없는 창)" 모드로 실행하세요.** 전체 화면(독점) 모드에서는 Windows 특성상 다른 창이 게임 위에 보이지 않습니다.
 
-## 실행
+## 설치
+
+[Releases](https://github.com/jkyou1127-ship-it/DMRV_RS_AD/releases)에서 `ADVICEMAX-Setup-버전.exe`를 받아 실행하세요.
+설치 위치를 고를 수 있고, 바탕 화면과 시작 메뉴에 바로가기가 생깁니다. 서명이 없는 설치 파일이라 처음에 Windows SmartScreen 경고가 뜰 수 있습니다 ("추가 정보" → "실행").
+
+### 자동 업데이트
+
+- **앱:** 켤 때와 켜 둔 동안 6시간마다 Releases에서 새 버전을 확인해 뒤에서 받아 둡니다. 다 받으면 OPTION의 "재시작해서 설치"를 누르거나, 앱을 끌 때 설치됩니다. OPTION에서 끌 수 있습니다.
+- **곡 DB:** 켤 때(하루 지났으면)와 켜 둔 동안 6시간마다 V-Archive에서 다시 받습니다. 새 곡이 늘면 알려 줍니다.
+
+### 새 버전 내기 (개발자용)
+
+`package.json`의 `version`을 올리고 같은 이름의 태그를 올리면, GitHub Actions가 Windows에서 설치 파일을 만들어 Releases에 올립니다. 설치된 앱은 그걸 보고 업데이트합니다.
+
+```bash
+npm version patch
+```
+
+```bash
+git push --follow-tags
+```
+
+## 실행 (개발)
 
 Node.js 20 이상이 필요합니다.
 
@@ -42,7 +64,7 @@ npm install
 npm start
 ```
 
-Windows 설치 파일 / 포터블 exe 만들기:
+Windows 설치 파일 만들기 (결과: `dist/ADVICEMAX-Setup-버전.exe`):
 
 ```bash
 npm run dist

@@ -308,6 +308,7 @@
     $('set-click').checked = s.overlay.clickThrough;
     $('set-adv').checked = s.overlay.showAdvice;
     $('set-autosync').checked = s.autoSyncOnStart;
+    $('set-autoupdate').checked = s.autoUpdate !== false;
     $('set-upload').checked = !!s.uploadByDefault;
     $('set-cap-auto').checked = !!(s.capture && s.capture.autoSave);
 
@@ -387,6 +388,26 @@
     const r = await guard(() => api.saveSettings({ hotkeys }));
     if (r) toast(r.failedHotkeys.length ? `등록 실패: ${r.failedHotkeys.join(', ')}` : '단축키를 저장했습니다', r.failedHotkeys.length ? 'err' : 'ok');
   });
+
+  // ---------- 업데이트 ----------
+  function renderUpdate(u) {
+    if (!u) return;
+    $('up-ver').textContent = `v${u.version}`;
+    const text = {
+      idle: '', dev: '개발 실행 중이라 확인하지 않습니다', checking: '확인 중...', latest: '최신 버전',
+      downloading: `v${u.next || ''} 받는 중 ${u.percent ?? 0}%`, ready: `v${u.next} 준비됨`, error: `확인 실패: ${u.message || ''}`,
+    }[u.state] || '';
+    $('up-state').textContent = text;
+    $('btn-up-install').hidden = u.state !== 'ready';
+  }
+  api.on('update', (u) => {
+    renderUpdate(u);
+    if (u.state === 'ready') toast(`새 버전 v${u.next}을 받았습니다. OPTION에서 재시작하면 설치됩니다`, 'ok');
+  });
+  $('btn-up-check').addEventListener('click', () => guard(() => api.update_check()).then(renderUpdate));
+  $('btn-up-install').addEventListener('click', () => guard(() => api.update_install()));
+  $('set-autoupdate').addEventListener('change', () => guard(() => api.saveSettings({ autoUpdate: $('set-autoupdate').checked })));
+  guard(() => api.update_status()).then(renderUpdate);
 
   $('btn-overlay').addEventListener('click', () => guard(() => api.overlay_toggle()));
 

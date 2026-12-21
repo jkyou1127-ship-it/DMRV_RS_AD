@@ -25,7 +25,8 @@ const DEFAULT_SETTINGS = Object.freeze({
     capture: 'Insert', // 결과 화면 캡처 → 기록 저장 (V-Archive 클라이언트와 같은 키)
   },
   capture: { autoSave: true }, // 인식이 확실하면 확인 없이 저장
-  autoSyncOnStart: true,
+  autoSyncOnStart: true, // 곡 DB · 기록 자동 갱신
+  autoUpdate: true, // 앱 자동 업데이트
   theme: 'respect', // 기본 테마 id 또는 'custom'
   customTheme: null, // 불러온 테마 파일 { name, vars }
   uploadByDefault: false, // 점수 저장 시 V-Archive 에도 등록

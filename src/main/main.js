@@ -7,6 +7,7 @@ const { Engine } = require('../core/engine');
 const { createClient } = require('../core/varchive');
 const { createFileStorage, createSecretStore } = require('./storage');
 const capture = require('./capture');
+const { createUpdater } = require('./updater');
 
 let engine;
 let secrets;
@@ -14,6 +15,7 @@ let mainWin = null;
 let overlayWin = null;
 let lastShownId = null; // 오버레이에 마지막으로 띄운 패턴 (캡처 인식 힌트)
 let capturing = false;
+let updater = null;
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, 'preload.js');
@@ -244,6 +246,9 @@ function registerIpc() {
     return r;
   });
   handle('capture', () => doCapture());
+  handle('update:status', () => updater.status());
+  handle('update:check', () => updater.check());
+  handle('update:install', () => updater.install());
   handle('showInOverlay', (patternId) => {
     const p = engine.getPattern(patternId);
     if (!p) throw new Error('패턴을 찾을 수 없습니다');
@@ -279,16 +284,33 @@ app.whenReady().then(async () => {
   const failed = registerHotkeys();
   if (failed.length) mainWin.webContents.once('did-finish-load', () => send('toast', `단축키 등록 실패: ${failed.join(', ')}`));
 
+  // 앱 업데이트 (설치판에서만 동작)
+  updater = createUpdater({ app, send, isEnabled: () => engine.settings.autoUpdate !== false });
+  updater.start();
+
   if (engine.settings.autoSyncOnStart) {
     try {
-      if (engine.songs.length === 0 || isOlderThan(engine.meta.songsUpdatedAt, 24)) await engine.syncSongs();
+      if (engine.songs.length === 0 || isOlderThan(engine.meta.songsUpdatedAt, 24)) await syncSongsQuietly();
       if (engine.settings.nickname) await engine.syncRecords();
       send('state-changed');
     } catch (err) {
       send('toast', `자동 동기화 실패: ${err.message}`);
     }
   }
+  // 켜 둔 동안에도 6시간마다 곡 DB 를 확인한다 (새 DLC · 곡 추가 반영)
+  setInterval(() => {
+    if (engine.settings.autoSyncOnStart) syncSongsQuietly().catch(() => {});
+  }, 6 * 3600 * 1000);
 });
+
+/** 곡 DB 갱신. 곡이 늘었으면 알려 준다 */
+async function syncSongsQuietly() {
+  const before = engine.songs.length;
+  const r = await engine.syncSongs();
+  if (before > 0 && r.songs > before) send('toast', `새 곡 ${r.songs - before}개가 추가됐습니다`);
+  send('state-changed');
+  return r;
+}
 
 function isOlderThan(iso, hours) {
   if (!iso) return true;

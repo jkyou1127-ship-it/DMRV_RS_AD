@@ -182,7 +182,12 @@
         </div>
 
         <div class="opt">
-          <label class="check"><input type="checkbox" id="set-autosync" /> 시작할 때 곡 DB와 기록 자동 동기화</label>
+          <h2>UPDATE</h2>
+          <div class="row gap"><b id="up-ver"></b><span class="muted small" id="up-state"></span>
+            <button class="btn small" id="btn-up-check">지금 확인</button>
+            <button class="btn small primary" id="btn-up-install" hidden>재시작해서 설치</button></div>
+          <label class="check"><input type="checkbox" id="set-autoupdate" /> 새 버전 자동으로 받기</label>
+          <label class="check"><input type="checkbox" id="set-autosync" /> 곡 DB와 기록 자동 갱신 (시작할 때, 켜 둔 동안 6시간마다 곡 DB)</label>
         </div>
 
       </section>

@@ -11,13 +11,13 @@ async function call(channel, ...args) {
 const channels = [
   'state', 'syncSongs', 'syncRecords', 'saveSettings', 'random', 'countCandidates', 'recommend',
   'nextRecommendation', 'advice', 'search', 'getPattern', 'toggleFavorite', 'setToken', 'recordPlay', 'plays', 'pendingUploads', 'uploadLocal', 'exportLocal', 'importLocal',
-  'showInOverlay', 'capture', 'overlay:toggle', 'overlay:hide', 'overlay:openMain', 'openVArchive',
+  'showInOverlay', 'capture', 'overlay:toggle', 'overlay:hide', 'overlay:openMain', 'openVArchive', 'update:status', 'update:check', 'update:install',
 ];
 
 const api = {};
 for (const ch of channels) api[ch.replace(':', '_')] = (...args) => call(ch, ...args);
 
-const events = ['upload-progress', 'capture', 'pick', 'state-changed', 'toast', 'overlay:settings', 'overlay:visible'];
+const events = ['update', 'upload-progress', 'capture', 'pick', 'state-changed', 'toast', 'overlay:settings', 'overlay:visible'];
 api.on = (event, cb) => {
   if (!events.includes(event)) throw new Error(`unknown event ${event}`);
   const listener = (_e, payload) => cb(payload);

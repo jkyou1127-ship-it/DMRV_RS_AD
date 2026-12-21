@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "dist": "electron-builder --win portable nsis"
+    "dist": "electron-builder --win nsis --publish never",
+    "release": "electron-builder --win nsis --publish always"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -17,6 +18,10 @@
   "build": {
     "appId": "dev.advicemax.app",
     "productName": "ADVICEMAX",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
     "files": [
       "src/**/*",
       "package.json"
@@ -26,16 +31,41 @@
       "node_modules/tesseract.js-core/**",
       "node_modules/@tesseract.js-data/**"
     ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "jkyou1127-ship-it",
+        "repo": "DMRV_RS_AD",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": [
-        "nsis",
-        "portable"
-      ]
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "ADVICEMAX-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ADVICEMAX",
+      "uninstallDisplayName": "ADVICEMAX",
+      "deleteAppDataOnUninstall": false
     }
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/kor": "^1.0.0",
+    "electron-updater": "^6.8.11",
     "tesseract.js": "^7.0.0"
+  },
+  "author": "ADVICEMAX",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jkyou1127-ship-it/DMRV_RS_AD.git"
   }
 }
