@@ -47,7 +47,7 @@
     const rec = p.record;
     const row = h('div', { class: `prow ${opts.onclick ? 'click' : ''}`, dataset: { id: p.id }, title: opts.onclick ? '누르면 오버레이에 띄웁니다' : null },
       levelBox(p),
-      h('div', { class: 'pname' }, h('div', { class: 'n' }, p.name), h('div', { class: 'c' }, p.composer, h('span', { class: 'dlc' }, p.dlc))),
+      h('div', { class: 'pname' }, h('div', { class: 'n' }, p.name), h('div', { class: 'c' }, p.composer, h('span', { class: 'dlc' }, p.dlcName || p.dlc))),
       h('div', { class: 'pnote' }, opts.note ?? p.reason ?? ''),
       h('div', { class: `pscore ${rec ? '' : 'none'} ${rec && rec.score >= 100 ? 'pf' : rec && rec.maxCombo ? 'mc' : ''}` }, recordText(rec)),
       opts.extra || null
@@ -67,7 +67,7 @@
         levelBox(p),
         h('div', { class: 'result-name' },
           h('div', { class: 'n' }, p.name),
-          h('div', { class: 'c' }, p.composer, h('span', { class: 'dlc' }, p.dlc)))),
+          h('div', { class: 'c' }, p.composer, h('span', { class: 'dlc' }, p.dlcName || p.dlc)))),
       h('div', { class: 'result-rec' },
         h('div', null, h('span', { class: 'k' }, 'BEST'), h('b', null, rec ? `${rec.score.toFixed(2)}%` : '-')),
         rec && Number.isFinite(rec.djpower) ? h('div', null, h('span', { class: 'k' }, 'DJ POWER'), h('b', null, rec.djpower)) : null,

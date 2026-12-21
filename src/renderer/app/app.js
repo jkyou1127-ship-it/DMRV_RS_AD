@@ -90,10 +90,13 @@
   }
 
   let saveTimer = null;
+  async function updateCount() {
+    const n = await guard(() => api.countCandidates(readFilter()));
+    if (n !== undefined) $('cand-count').textContent = `${n}개 중에서`;
+  }
   async function onFilterChange() {
     filter = readFilter();
-    const n = await guard(() => api.countCandidates(filter));
-    if (n !== undefined) $('cand-count').textContent = `${n}개 중에서`;
+    await updateCount();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => api.saveSettings({ filter }), 400);
   }
@@ -285,10 +288,20 @@
   });
 
   // ---------- 설정 ----------
+  function setIfIdle(id, value) {
+    const el = $(id);
+    if (document.activeElement !== el) el.value = value;
+  }
+  $('set-nick').addEventListener('change', () => {
+    const nickname = $('set-nick').value.trim();
+    if (nickname !== (state.settings.nickname || '')) guard(() => api.saveSettings({ nickname }));
+  });
+
   function renderSettings() {
     const s = state.settings;
-    $('set-nick').value = s.nickname || '';
-    $('set-userno').value = s.userNo || '';
+    // 입력 중인 칸은 덮어쓰지 않는다.
+    setIfIdle('set-nick', s.nickname || '');
+    setIfIdle('set-userno', s.userNo || '');
     $('sync-info').textContent = `곡 DB: ${state.counts.songs}곡 / ${state.counts.patterns}패턴 (갱신 ${fmtDate(state.meta.songsUpdatedAt)}) · 기록: ${state.counts.records}개 (갱신 ${fmtDate(state.meta.recordsUpdatedAt)})` +
       (state.meta.recordErrors && state.meta.recordErrors.length ? ` · 실패: ${state.meta.recordErrors.map((e) => `${e.button}B`).join(', ')}` : '');
     $('token-info').textContent = state.hasToken ? `토큰 저장됨${state.tokenEncrypted ? ' (암호화)' : ' (OS 암호화 불가 · 평문 저장)'}` : '토큰 없음';
@@ -419,7 +432,8 @@
       filter = { ...state.settings.filter };
       renderFilter();
     }
-    onFilterChange();
+    // 여기서 설정을 저장하면 state-changed 가 다시 와서 계속 돈다. 개수만 갱신한다.
+    updateCount();
     renderSettings();
     renderThemes();
     renderHistory();
